@@ -21,9 +21,11 @@ jobs:
       - run: 'python -m pip install --only-binary=:all: -r requirements-build.txt'
       - run: python -m unittest discover -s tests
       - run: python packaging/build.py --freeze-only
-      - name: Open the packaged interface with software rendering on the virtual Mac
+      - name: Render the packaged interface offscreen on the virtual Mac
         timeout-minutes: 3
         env:
+          # Intel runner IconServices can block a foreground Cocoa window.
+          QT_QPA_PLATFORM: offscreen
           QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu --enable-logging=stderr
           QT_QUICK_BACKEND: software
         run: |
