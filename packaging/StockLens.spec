@@ -19,7 +19,7 @@ for name in ('requests', 'certifi', 'charset_normalizer', 'idna', 'urllib3', 'du
 icon = { 'win32': 'stocklens.ico', 'darwin': 'stocklens.icns' }.get(sys.platform, 'stocklens.png')
 a = Analysis([str(root / 'stocklens.py')], pathex=[str(root)], datas=files,
              hookspath=[str(root / 'packaging/hooks')],
-             hiddenimports=['PySide6.QtWebEngineCore', 'PySide6.QtWebChannel', 'PySide6.QtSvg'],
+             hiddenimports=['_cffi_backend', 'PySide6.QtWebEngineCore', 'PySide6.QtWebChannel', 'PySide6.QtSvg'],
              excludes=['tkinter', 'PIL', 'numpy', 'pandas', 'matplotlib', 'pytest', 'IPython'])
 
 # QtWebEngine's helper and ICU/resources are collected by PyInstaller's Qt hooks.
