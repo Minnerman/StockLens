@@ -7,8 +7,7 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from nacl.signing import SigningKey
 import self_update as update
 
 
@@ -17,9 +16,8 @@ class DownloadTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
-        key = Ed25519PrivateKey.generate()
-        public = key.public_key().public_bytes(serialization.Encoding.PEM,
-                                               serialization.PublicFormat.SubjectPublicKeyInfo)
+        key = SigningKey.generate()
+        public = bytes(key.verify_key)
         self.enterContext(patch.object(update, "PUBLIC_KEY", public))
         self.enterContext(patch.object(update, "fetch_latest", return_value="0.3.0"))
         self.get = self.enterContext(patch.object(update.requests.Session, "get", side_effect=self.fetch))
@@ -29,7 +27,7 @@ class DownloadTests(unittest.TestCase):
         payload = b"test stocklens installer"
         manifest = (hashlib.sha256(payload).hexdigest() + "  " + self.name + "\n").encode()
         self.files = {self.name: payload, "SHA256SUMS.txt": manifest,
-                      "SHA256SUMS.txt.sig": key.sign(manifest)}
+                      "SHA256SUMS.txt.sig": key.sign(manifest).signature}
 
     def fetch(self, url, **options):
         self.assertTrue(url.startswith(update.RELEASES + "/download/v0.3.0/"))

@@ -8,17 +8,17 @@
 
 ![نمونه‌ای از محیط فارسی برنامه با اطلاعات ساختگی](docs/dashboard-fa.png)
 
-## دانلود رایگان نسخهٔ ۰٫۲٫۰
+## دانلود رایگان نسخهٔ ۰٫۲٫۱
 
-- [ویندوز ۱۱، نسخهٔ ۶۴ بیتی](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-windows-x64.exe)
-- [مک با پردازندهٔ اپل، سری M](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-macos-arm64.dmg)
-- [مک با پردازندهٔ اینتل](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-macos-x64.dmg)
-- [لینوکس مینت ۲۲ و اوبونتو ۲۴٫۰۴، نسخهٔ ۶۴ بیتی](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-linux-x64.deb)
-- [بستهٔ قابل‌حمل برای لینوکس ۶۴ بیتی سازگار](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-linux-x64.tar.gz)
+- [ویندوز ۱۱، نسخهٔ ۶۴ بیتی](https://github.com/Minnerman/StockLens/releases/download/v0.2.1/StockLens-0.2.1-windows-x64.exe)
+- [مک با پردازندهٔ اپل، سری M](https://github.com/Minnerman/StockLens/releases/download/v0.2.1/StockLens-0.2.1-macos-arm64.dmg)
+- [مک با پردازندهٔ اینتل](https://github.com/Minnerman/StockLens/releases/download/v0.2.1/StockLens-0.2.1-macos-x64.dmg)
+- [لینوکس مینت ۲۲ و اوبونتو ۲۴٫۰۴، نسخهٔ ۶۴ بیتی](https://github.com/Minnerman/StockLens/releases/download/v0.2.1/StockLens-0.2.1-linux-x64.deb)
+- [بستهٔ قابل‌حمل برای لینوکس ۶۴ بیتی سازگار](https://github.com/Minnerman/StockLens/releases/download/v0.2.1/StockLens-0.2.1-linux-x64.tar.gz)
 
 در ویندوز، فایل نصب را اجرا کنید. در مک، فایل را باز کنید و برنامه را به پوشهٔ برنامه‌ها منتقل کنید. در لینوکس می‌توانید بستهٔ نصب را با ابزار نصب نرم‌افزار باز کنید. برای استفاده از نسخهٔ قابل‌حمل، کل پوشه را از حالت فشرده خارج و فایل اجرایی را باز کنید.
 
-این نسخه گواهی رسمی ناشر ویندوز یا تأیید اپل را ندارد. ممکن است سیستم‌عامل هشدار بدهد یا مانع نصب شود. فایل را از [صفحهٔ رسمی انتشار](https://github.com/Minnerman/StockLens/releases/latest) دریافت کنید، [مقدار هش فایل](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/SHA256SUMS.txt) را بررسی کنید و راهنمای امنیتی سیستم‌عامل خود را دنبال کنید.
+این نسخه گواهی رسمی ناشر ویندوز یا تأیید اپل را ندارد. ممکن است سیستم‌عامل هشدار بدهد یا مانع نصب شود. فایل را از [صفحهٔ رسمی انتشار](https://github.com/Minnerman/StockLens/releases/latest) دریافت کنید، [مقدار هش فایل](https://github.com/Minnerman/StockLens/releases/download/v0.2.1/SHA256SUMS.txt) را بررسی کنید و راهنمای امنیتی سیستم‌عامل خود را دنبال کنید.
 
 ## شروع کار و انتخاب زبان
 

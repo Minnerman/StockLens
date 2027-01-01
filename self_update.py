@@ -10,18 +10,15 @@ import sys
 import tempfile
 from urllib.parse import urlsplit
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.serialization import load_pem_public_key
+from nacl.exceptions import BadSignatureError
+from nacl.signing import VerifyKey
 import requests
 
 from app_updates import RELEASES, fetch_latest, version_number
 
 # Publisher key for the exact bytes of SHA256SUMS.txt. It is separate from
 # GitHub credentials, Apple notarisation and Windows Authenticode.
-PUBLIC_KEY = b"""-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEA2vP1c9hU5X+tOHcwQn91V+foHF0Vd/iVEH7Ysi+0YK4=
------END PUBLIC KEY-----
-"""
+PUBLIC_KEY = bytes.fromhex("daf3f573d854e57fad387730427f7557e7e81c5d1577f895107ed8b22fb460ae")
 SUFFIX = {
     "windows": "windows-x64.exe",
     "macos-arm64": "macos-arm64.dmg",
@@ -62,9 +59,9 @@ def asset_name(version, kind):
 
 def expected_hash(manifest, signature, name):
     try:
-        load_pem_public_key(PUBLIC_KEY).verify(signature, manifest)
+        VerifyKey(PUBLIC_KEY).verify(manifest, signature)
         rows = manifest.decode("ascii").splitlines()
-    except (InvalidSignature, ValueError) as exc:
+    except (BadSignatureError, ValueError) as exc:
         raise VerificationError from exc
     hashes = [row[:64] for row in rows if row[64:] == "  " + name]
     if len(hashes) != 1 or not re.fullmatch("[0-9a-f]{64}", hashes[0]):

@@ -10,7 +10,7 @@ StockLens uses dynamically linked [Qt and Qt for Python](https://doc.qt.io/qtfor
 
 For the pinned Qt 6.11.3 release see the [Qt sources](https://download.qt.io/archive/qt/6.11/6.11.3/submodules/), [Qt for Python sources](https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.11.3) and [Qt for Python build instructions](https://doc.qt.io/qtforpython-6/building_from_source/index.html). Chromium and dependencies embedded in Qt WebEngine have additional terms. See [Qt WebEngine licensing and third-party credits](https://doc.qt.io/qt-6/qtwebengine-licensing.html) and the corresponding qtwebengine source tree. See also the [Certifi source](https://github.com/certifi/python-certifi).
 
-Update verification uses the [cryptography package](https://cryptography.io/en/latest/), licensed under Apache-2.0 or BSD-3-Clause, with CFFI (MIT) and pycparser (BSD). The package licences are included in the application.
+Update verification uses [PyNaCl](https://pynacl.readthedocs.io/) (Apache-2.0), libsodium (ISC), CFFI (MIT) and pycparser (BSD). The package licences are included in the application.
 
 ## Data providers
 

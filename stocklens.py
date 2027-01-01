@@ -17,7 +17,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from app_updates import AppUpdates
 import self_update
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 ROOT = Path(__file__).resolve().parent
 INDEX = QUrl.fromLocalFile(str(ROOT / "index.html"))
 LINKS = {

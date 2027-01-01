@@ -22,8 +22,8 @@ git push -u origin main
 When ready for the draft, tag the tested revision. Use the format `vMAJOR.MINOR.PATCH`, matching `VERSION` in `stocklens.py`. Mark the published stable release as latest so the in-app update check detects it. The checker uses the public Minnerman/StockLens repository specified in `app_updates.py`. Forks should change both repository URLs before publishing their own builds.
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 ## Local development and packaging
@@ -47,18 +47,20 @@ The build produces the native installer for the current platform in `release/`. 
 
 ## Sign updates before publishing
 
-StockLens 0.2.0 and later use the Ed25519 public key in `self_update.py` to verify the exact contents of `SHA256SUMS.txt` and then verify the selected installer. Sign the original unmodified manifest after checking its entries against the five builds for the tag. This application-level signature is independent of Windows publisher signing and Apple notarisation.
+StockLens 0.2.1 and later use the Ed25519 public key in `self_update.py` to verify the exact contents of `SHA256SUMS.txt` and then verify the selected installer. Sign the original unmodified manifest after checking its entries against the five builds for the tag. This application-level signature is independent of Windows publisher signing and Apple notarisation.
 
 Use a fresh, private directory outside the repository. Set `STOCKLENS_SIGNING_KEY` to the path of the release maintainer’s private PEM file. Keep the key on the release computer and maintain a secure offline backup. Never commit the key, print its contents or include it in a package.
 
 ```sh
-tag=v0.2.0
+tag=v0.2.1
 repo=Minnerman/StockLens
 gh release download "$tag" --repo "$repo" --pattern 'SHA256SUMS.txt'
 # Compare the hashes with the verified builds for this exact tag first.
 openssl pkeyutl -sign -rawin -inkey "$STOCKLENS_SIGNING_KEY" -in SHA256SUMS.txt -out SHA256SUMS.txt.sig
 openssl pkey -in "$STOCKLENS_SIGNING_KEY" -pubout -out public.pem
-# Compare public.pem with PUBLIC_KEY in self_update.py before uploading.
+# Compare the following Ed25519 bytes with PUBLIC_KEY in self_update.py.
+openssl pkey -pubin -in public.pem -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n'
+echo
 openssl pkeyutl -verify -pubin -inkey public.pem -rawin -in SHA256SUMS.txt -sigfile SHA256SUMS.txt.sig
 gh release upload "$tag" SHA256SUMS.txt.sig --repo "$repo"
 ```

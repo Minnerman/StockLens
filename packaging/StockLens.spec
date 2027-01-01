@@ -12,7 +12,7 @@ assets = ['index.html', 'app.js', 'chart.js', 'financials.js', 'welcome.js', 'we
 files = [(str(root / filename), '.') for filename in assets]
 files += [(str(build / 'stocklens.png'), '.'), (str(root / 'packaging/licenses'), 'licenses')]
 for name in ('requests', 'certifi', 'charset_normalizer', 'idna', 'urllib3', 'duckdb', 'pyinstaller',
-             'cryptography', 'cffi', 'pycparser'):
+             'PyNaCl', 'cffi', 'pycparser'):
     for f in distribution(name).files or []:
         if '.dist-info/licenses/' in f.as_posix():
             files.append((str(f.locate()), 'licenses/' + name))
