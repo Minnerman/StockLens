@@ -9,8 +9,8 @@ const sign=x=>x==null?'—':(x>0?'+':'')+fmt(x)+'%';
 const tone=x=>x==null||x===0?'':x>0?'up':'down';
 function short(n){if(n==null)return '—';for(const [unit,p] of [['T',1e12],['B',1e9],['M',1e6],['K',1e3]])if(Math.abs(n)>=p)return fmt(n/p,Math.abs(n/p)>=100?0:Math.abs(n/p)>=10?1:2)+unit;return fmt(n,0)}
 function date(d,month=false){return new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{day:month?undefined:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
-const limits={cap:'Market cap',pe:'P/E · trailing',peMedian:'10Y median P/E (×)',discount:'Below 10Y average P/E (%)',medianDiscount:'Below 10Y median P/E (%)',fcfYield:'FCF yield (%)',emp:'Employees',price:'Share price ($)',div:'Cash yield (%)',sales:'Sales ($ millions)',margin:'Net margin (%)',draw:'Below 4M high (%)',perf:'10Y price gain (%)'};
-const order={cap:'Market cap',t:'Ticker',price:'Price',change:'Day %',pe:'P/E',peAvg:'10Y average P/E',peMedian:'10Y median P/E',discount:'Below 10Y average',medianDiscount:'Below 10Y median',fcfYield:'FCF yield',emp:'Employees',draw:'4M decline',perf:'10Y gain',div:'Yield',sales:'Sales',margin:'Margin'};
+const limits={cap:'Market cap',pe:'P/E · trailing',peMedian:'10Y median P/E (×)',discount:'Below 10Y average P/E (%)',medianDiscount:'Below 10Y median P/E (%)',div:'Dividend Yield (%)',fcfYield:'Free Cash Flow Yield (%)',emp:'Employees',price:'Share price ($)',sales:'Sales ($ millions)',margin:'Net margin (%)',draw:'Below 4M high (%)',perf:'10Y price gain (%)'};
+const order={cap:'Market cap',t:'Ticker',price:'Price',change:'Day %',pe:'P/E',peAvg:'10Y average P/E',peMedian:'10Y median P/E',discount:'Below 10Y average',medianDiscount:'Below 10Y median',div:'Dividend Yield',fcfYield:'Free Cash Flow Yield',emp:'Employees',draw:'4M decline',perf:'10Y gain',sales:'Sales',margin:'Margin'};
 const defaults=()=>({cur:'USD',unit:1000,sector:'',industry:'',domestic:false,exclude:false,omit:[],cap:[10,null]});
 let theme='dark',view='prices';
 let filter=defaults(),interval='M',years=10,logPrice=false,ticker='',watch=false,favourites=new Set(),sort='cap',direction=-1;
@@ -36,7 +36,7 @@ function init(snapshot){
  '<p><b>Prices through '+date(db.through)+'.</b> StockLens uses the <button data-provider="prices">Defeat Beta financial database</button> on Hugging Face (<button data-provider="licence">ODC-By</button>), including Yahoo Finance data, and the Nasdaq Trader symbol directory. StockLens calculates candles, financial ratios and screen results locally.</p>'+
  '<p><b>Last built '+date(db.asof)+'.</b> Source dates vary. Market capitalisation uses shares outstanding and the latest available closing price. Monthly and weekly candles use USD trades, provider split adjustments and no dividend reinvestment. The latest candle can be partial.</p>'+
  '<p><b>Earnings and valuation.</b> Hover over a chart for the reporting period and timing. Dates may be estimated. P/E requires positive earnings. Open the P/E guide for the ten-year calculation. The public download covers US trading history only.</p>'+
- '<p>£ market caps use £'+fmt(db.fx,4)+' per US dollar on '+date(db.fxdate)+'. Cash yield includes all reported distributions over 365 days. Free cash flow is operating cash flow less capital spending. The four-month decline is measured from the highest closing price.</p>'+
+ '<p>£ market caps use £'+fmt(db.fx,4)+' per US dollar on '+date(db.fxdate)+'. Dividend Yield uses the past 365 days of distributions per share, including special dividends, divided by the latest closing price. Free Cash Flow Yield divides trailing 12-month operating cash flow less capital spending by market capitalisation. The four-month decline is measured from the highest closing price.</p>'+
  '<p>For personal research. Check significant figures against issuer filings. The desktop app keeps your screen, watchlist and downloads on this device. Updates contact data providers directly.</p>';
  $('details').onclick=e=>{if(e.target.dataset.provider)send('link',{kind:e.target.dataset.provider})};
  $('sort').value=sort;
@@ -117,7 +117,15 @@ function pick(i,focus=false,stock=list[i]){
  setText('price','$'+price(r.price));
  setText('delta',r.prev?(r.price>=r.prev?'+':'')+fmt(r.price-r.prev,r.price<1?4:2)+'  ('+sign(r.change)+')  1D':'—',tone(r.change));
  star();valuationHeader(r);
- const metrics=[['Market cap',cap(r),r.capsrc],[/annual/i.test(r.peSrc)?'EPS · Annual':'EPS · TTM',r.eps==null?'—':'$'+fmt(r.eps),/annual/i.test(r.peSrc)?'Latest available annual earnings per share':'Earnings per share, trailing 12 months'],['FCF yield',r.fcfYield==null?'—':fmt(r.fcfYield)+'%','Free cash flow as a percentage of market cap'],['Employees',fmt(r.emp,0)],['Cash yield',r.div!=null?fmt(r.div)+'%':'—','Reported distributions including special dividends over the last 12 months'],['4M decline',r.draw==null?'—':fmt(r.draw)+'%','Below the highest closing price in four months']];
+ const percent=value=>value==null?'—':fmt(value)+'%';
+ const metrics=[
+  ['Market cap',cap(r),r.capsrc],
+  [/annual/i.test(r.peSrc)?'EPS · Annual':'EPS · TTM',r.eps==null?'—':'$'+fmt(r.eps),/annual/i.test(r.peSrc)?'Latest available annual earnings per share':'Earnings per share, trailing 12 months'],
+  ['Employees',fmt(r.emp,0)],
+  ['Dividend Yield',percent(r.div),'Distributions per share over the past 365 days, including special dividends, divided by the latest closing price'],
+  ['Free Cash Flow Yield',percent(r.fcfYield),'Operating cash flow less capital spending over the trailing 12 months, divided by market capitalisation'],
+  ['4M decline',percent(r.draw),'Below the highest closing price in four months']
+ ];
  $('metrics').innerHTML=metrics.map(([name,v,tip])=>'<div class="metric" title="'+esc(tip||name)+'">'+name+'<strong>'+esc(v)+'</strong></div>').join('');
  setText('companyInfo',[r.country,'52W  $'+price(r.lo)+' – $'+price(r.hi),r.perf!=null?'10Y to date  '+sign(r.perf):'',r.sales!=null?'Sales  $'+short(r.sales*1e6):'',r.margin!=null?'Margin  '+fmt(r.margin,1)+'%':''].filter(Boolean).join('    ·    '));
  $('companyInfo').title=$('companyInfo').textContent+'  ·  '+r.capsrc+(r.rep?'  ·  Accounts through '+r.rep:'');

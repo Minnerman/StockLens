@@ -22,8 +22,8 @@ git push -u origin main
 When ready for the draft, tag the tested revision.
 
 ```sh
-git tag v0.1.1
-git push origin v0.1.1
+git tag v0.1.2
+git push origin v0.1.2
 ```
 
 ## Local development and packaging
