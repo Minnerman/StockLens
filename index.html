@@ -1,0 +1,114 @@
+<!doctype html><html lang="en" data-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>StockLens</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' qrc:;">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="welcome.css"></head>
+<body class="booting">
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
+<symbol id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="ico-moon" viewBox="0 0 24 24"><path d="M20.9 14.2A9.6 9.6 0 0 1 9.8 3.1a9.3 9.3 0 1 0 11.1 11.1Z"/></symbol>
+<symbol id="ico-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="ico-star" viewBox="0 0 24 24"><path d="m12 2.5 3.05 6.16 6.8 1-4.93 4.8 1.17 6.79L12 18.04l-6.09 3.21 1.17-6.79-4.93-4.8 6.8-1Z"/></symbol>
+<symbol id="ico-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="ico-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M9 20v-5H4m16 0h-5v5"/></symbol>
+<symbol id="ico-external" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+<symbol id="ico-refresh" viewBox="0 0 24 24"><path d="M20.5 9A9 9 0 0 0 4 7.5M20.5 4v5h-5m-12 6A9 9 0 0 0 20 16.5M3.5 20v-5h5"/></symbol>
+<symbol id="ico-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+<symbol id="ico-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="ico-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="ico-accounts" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9 8h6m-6 4h6m-6 4h3"/></symbol>
+</defs></svg>
+<header><div class="brand"><img src="stocklens.svg" alt="">Stock<span>Lens</span></div>
+<span class="market">US equities</span>
+<div id="stockSearch">
+ <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.4" cy="8.4" r="5.7"/><path d="M12.7 12.7 17 17"/></svg>
+ <input id="lookup" title="Search the full library, regardless of screener filters" role="combobox" aria-label="Find ticker or company across all stocks" aria-controls="lookupList" aria-autocomplete="list" aria-expanded="false" placeholder="Find ticker or company" spellcheck="false" autocomplete="off" maxlength="100">
+ <kbd id="lookupKey" aria-hidden="true">Ctrl K</kbd>
+ <div id="lookupMenu" hidden>
+  <div id="lookupStatus" role="status"></div>
+  <div id="lookupList" role="listbox" aria-label="All stocks"></div>
+ </div>
+</div><div class="spacer"></div>
+<button id="info" title="Sources and coverage"><i></i><span id="asof">Loading local prices…</span><svg class="icon info" aria-hidden="true"><use href="#ico-info"/></svg></button>
+<button id="theme" aria-label="Switch colour theme"><span id="themeIcon"><svg class="icon sun" aria-hidden="true"><use href="#ico-sun"/></svg><svg class="icon moon" aria-hidden="true"><use href="#ico-moon"/></svg></span><span id="themeText">Light mode</span></button>
+<button id="update"><svg class="icon refresh" aria-hidden="true"><use href="#ico-refresh"/></svg> Update data</button></header>
+<main>
+<section class="workspace">
+<div id="intro"><div class="identity">
+<div class="company"><h1 id="ticker"></h1><h2 id="name"></h2><button id="fav" title="Add to watchlist (F)" aria-label="Toggle favourite"><svg class="icon star" aria-hidden="true"><use href="#ico-star"/></svg></button></div>
+<div id="context"></div></div>
+<div class="quote"><strong id="price"></strong><span id="delta"></span></div></div>
+<div class="profileRow"><span id="bio"></span><button id="financials"><svg class="icon accounts" aria-hidden="true"><use href="#ico-accounts"/></svg>Financials</button></div>
+<div id="tools">
+<div class="seg" id="interval"><button data-v="M">Monthly</button><button data-v="W">Weekly</button><button data-v="D">Daily</button></div>
+<div id="range"><button data-v="1">1Y</button><button data-v="3">3Y</button><button data-v="5">5Y</button><button data-v="10">10Y</button><button data-v="20">20Y</button><button data-v="0">All</button></div>
+<div id="historyTools" hidden>
+<div id="historyMode" class="seg" role="group" aria-label="Chart history"><button id="extended" title="Show earlier prices, EPS and P/E where available">Extended</button><button id="usOnly" title="Hide earlier periods in the charts. Ten-year comparisons stay the same.">US only</button></div>
+<button id="historyHow" aria-label="How the earlier prices and earnings are reconstructed"><span id="homeLabel"></span><svg class="icon info" aria-hidden="true"><use href="#ico-info"/></svg></button>
+</div>
+<div class="spacer"></div>
+<button id="log" title="Logarithmic price axis">Log</button><button id="expand" title="Expand chart (E)" aria-label="Expand chart"><svg class="icon expand" aria-hidden="true"><use href="#ico-expand"/></svg><svg class="icon collapse" aria-hidden="true"><use href="#ico-collapse"/></svg></button></div>
+<div id="legend"><span id="period"></span><span id="ohlc"></span><span id="ret"></span></div>
+<div id="plot"><canvas id="chart" aria-label="Price candles and trading volume"></canvas><div id="notice">Preparing chart…</div></div>
+<section id="valuation">
+<div id="peHeader">
+<strong id="peTitle">Trailing P/E</strong><b id="peCurrent"></b><span class="average">10Y average <b id="peAvg"></b></span>
+<span class="median">10Y median <b id="peMedian"></b></span><span id="peDiff"></span>
+<div class="spacer"></div><span id="peCursor"></span><span id="peSummary"></span><button id="peHow" title="P/E data and calculation" aria-label="P/E data and calculation"><svg class="icon info" aria-hidden="true"><use href="#ico-info"/></svg></button></div>
+<div id="peplot"><canvas id="pechart" aria-label="Trailing P/E. Shading marks losses, zero earnings and missing data."></canvas><div id="peNotice" hidden></div></div>
+</section>
+<section id="earnings" aria-label="Historical earnings per share">
+<div id="epsHeader">
+<strong id="epsTitle" title="Earnings in USD per US security. Annual EPS uses the latest available full financial year.">Trailing EPS</strong><b id="epsValue"></b><span id="epsDetail"></span>
+<div id="epsKey" title="Number of periods in the visible range">
+<span class="profit">Profit <b id="epsProfit"></b></span><span class="loss">Loss <b id="epsLoss"></b></span>
+<span class="zero">Zero <b id="epsZero"></b></span><span class="missing">Missing <b id="epsMissing"></b></span>
+</div></div>
+<div id="epsplot"><canvas id="epschart" aria-label="Historical earnings per share in US dollars, linear scale"></canvas><div id="epsNotice" hidden>EPS unavailable</div></div>
+</section>
+<div class="axis"><div id="zoom"><button data-z="out" title="Zoom out">−</button><button data-z="reset" title="Reset range">Reset</button><button data-z="in" title="Zoom in">+</button></div><span id="dates"></span><div class="spacer"></div><span id="help">Scroll to zoom · Drag to pan</span><button hidden id="jump" title="Move to the latest candle">Latest ↦</button></div>
+<div id="metrics"></div>
+<div class="foot"><span id="companyInfo"></span><button id="go">Finviz <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button></div>
+</section>
+<aside>
+<div class="sidebarTop">
+<div class="sTitle"><h3>Screener</h3><span id="count"></span><div class="spacer"></div><button id="watch" aria-label="Watchlist only" title="Watchlist only"><svg class="icon star" aria-hidden="true"><use href="#ico-star"/></svg></button>
+<button id="filters"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M1 4h4m3 0h7M1 12h7m3 0h4" stroke="currentColor" fill="none" stroke-width="1.6"/><g stroke="currentColor" fill="none" stroke-width="1.6"><circle cx="6.5" cy="4" r="1.7"/><circle cx="9.5" cy="12" r="1.7"/></g></svg>Filters<span id="active"></span></button></div>
+<div class="search"><svg width="18" height="18" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="8" r="5.5"/><path d="M12 12l5 5"/></g></svg><input id="query" aria-label="Find ticker or company in the list below" placeholder="Find ticker or company in the list below" autocomplete="off"><button id="clear" title="Clear search">/</button></div>
+<div class="scope"><select id="quick" aria-label="Market cap preset"><option value="all">All above $10M</option><option value="1000">Above $1B</option><option value="10000">Above $10B</option><option value="gbp">Above £10B</option><option value="50000">Above $50B</option><option value="custom">Custom cap…</option></select><select id="sort" aria-label="Sort results"></select></div>
+</div>
+<div id="views" class="seg"><button data-view="prices" class="on">Prices</button><button data-view="values" title="Compare P/E with the ten-year average">P/E vs avg</button><button data-view="median" title="Compare P/E with the ten-year median">P/E vs median</button></div>
+<div class="head"><button data-k="t">Company</button><button data-k="price">Price</button><button data-k="change">Day %</button><button data-k="cap">Cap ↓</button></div>
+<div id="list" tabindex="0" aria-label="Company list"><div id="space"></div><div id="virtual"></div></div>
+<div id="empty" hidden><b>No matches</b><span>Try a different ticker or filter.</span><button id="reset">Clear all filters</button></div>
+<div class="browse"><button id="prev" title="Previous company ↑"><svg class="icon up" aria-hidden="true"><use href="#ico-up"/></svg></button><button id="next" title="Next company ↓"><svg class="icon down" aria-hidden="true"><use href="#ico-down"/></svg></button><span id="position"></span><button id="resumeList" hidden></button><div class="spacer"></div><button id="clearFilters">Reset filters</button></div>
+</aside>
+</main>
+<dialog id="financialDialog">
+<div class="dtitle"><h3 id="statementTitle"></h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div>
+<p id="statementBio"></p>
+<div id="periodControls"><div class="seg"><button id="annual" class="on">Annual</button><button id="quarterly">Quarterly</button></div><span id="statementUnit"></span></div>
+<div id="accountTable"></div>
+<p class="statementNote" id="statementNotes"></p>
+<div class="actions"><button id="sec">SEC filings <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button><div class="spacer"></div><button id="openPE">How P/E is calculated</button></div></dialog>
+<dialog id="method"><div class="dtitle"><h3>Understanding P/E and EPS</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div><div id="explain"></div></dialog>
+<dialog id="historyInfo"><div class="dtitle"><h3>Extended price and earnings history</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div>
+<p><b id="homePeriod"></b></p><p id="homeMethod"></p>
+<p>Blue shading marks estimated USD equivalents on today’s share basis. Local prices can differ substantially from US prices because of trading hours, exchange rates and ADR premiums or discounts. A range change marked ≈ includes estimates.</p>
+<p>When compatible reports are available, StockLens uses EPS in USD per US security. It converts local earnings using historical exchange rates and the share ratio. Annual EPS uses the latest available full financial year without interpolating quarters.</p>
+<p><b>US only</b> hides earlier periods. The ten-year average, median and P/E filters still include eligible home-market months. Volume and price performance filters use US trades.</p>
+<p id="homeSource"></p></dialog>
+<dialog id="panel"><div class="dtitle"><h3>Screen companies</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div>
+<form id="form"><div class="fields">
+<label>Market cap currency<select id="cur"><option value="USD">USD ($)</option><option value="GBP">GBP (£)</option></select></label>
+<label>Cap unit<select id="unit"><option value="1000">Billions</option><option value="1">Millions</option></select></label>
+<label>Sector<select id="sector"></select></label><label>Industry<select id="industry"></select></label>
+<div class="checks"><label><input type="checkbox" id="domestic">US companies only</label><label><input type="checkbox" id="exclude">Exclude Technology</label></div>
+<label class="omit">Exclude tickers<input id="omit" type="text" spellcheck="false" placeholder="Separate symbols with commas or spaces" title="Manual exclusions. The list stays fixed when data updates."></label>
+</div><div id="bounds"></div>
+<div class="formnote" id="note"></div><div class="actions"><button type="button" id="resetForm">Reset</button><div class="spacer"></div><button type="submit" class="primary" id="apply">Show results</button></div>
+</form></dialog>
+<dialog id="about"><div class="dtitle"><h3>Market data</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div>
+<div id="details"></div><div class="actions"><button data-link="prices">Price data <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button><button data-link="quotes">Finviz <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button><button data-link="directory">Nasdaq <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button></div></dialog>
+<dialog id="confirm"><div class="dtitle"><h3>Update local data?</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div><p>StockLens will check the public sources for changed files. A full update can download about 700 MB. You can continue browsing while it runs.</p><div class="actions"><button class="close">Cancel</button><div class="spacer"></div><button id="download" class="primary">Check for updates</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="app.js"></script><script src="financials.js"></script><script src="chart.js"></script><script src="qrc:///qtwebchannel/qwebchannel.js"></script><script src="welcome.js"></script></body></html>

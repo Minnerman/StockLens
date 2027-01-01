@@ -1,0 +1,269 @@
+"""StockLens desktop client. The UI is bundled and never needs a web server."""
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import threading
+from urllib.parse import quote
+
+from PySide6.QtCore import QObject, QLockFile, QStandardPaths, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QIcon
+from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
+from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
+from PySide6.QtWebEngineWidgets import QWebEngineView
+
+VERSION = "0.1.0"
+ROOT = Path(__file__).resolve().parent
+INDEX = QUrl.fromLocalFile(str(ROOT / "index.html"))
+LINKS = {
+    "prices": "https://huggingface.co/datasets/defeatbeta/yahoo-finance-data",
+    "quotes": "https://finviz.com/",
+    "directory": "https://www.nasdaqtrader.com/trader.aspx?id=symbollookup",
+    "licence": "https://opendatacommons.org/licenses/by/1-0/",
+}
+
+
+class Cancelled(Exception):
+    pass
+
+
+class Library:
+    """Single writer. Never point a reader at an unfinished download."""
+
+    def __init__(self, home):
+        import market, finance, foreign
+        self.market, self.finance, self.foreign = market, finance, foreign
+        self.home = home
+        self.data = home / "data"
+        self.prefs = home / "preferences.json"
+        self.backup = home / "previous-snapshot"
+        self.db = market.db_connect()
+        self.lock = threading.RLock()
+        self.reset()
+        if not self.data.exists() and self.backup.exists():
+            self.backup.rename(self.data)
+        self.opening_error = False
+        if self.data.exists():
+            try:
+                snapshot = market.read(self.data / "screen.json")
+                if not all((self.data / name).is_file() for name in
+                           ("stock_prices.parquet", "earnings.parquet", "financials.parquet")):
+                    raise ValueError("Incomplete library")
+                self.use(snapshot, self.data)
+            except Exception:
+                self.reset()
+                self.opening_error = True
+
+    def reset(self):
+        self.snapshot = None
+        self.symbols = set()
+        self.overseas = {}
+
+    def use(self, snapshot, folder):
+        symbols = {row["t"] for row in snapshot["rows"]}
+        if not symbols or not snapshot["through"]:
+            raise ValueError("No usable listings")
+        overseas = self.foreign.available(self.db, snapshot, folder)
+        self.snapshot, self.symbols, self.overseas = snapshot, symbols, overseas
+
+    def install(self, tmp, dest, new):
+        with self.lock:
+            previous = self.snapshot, self.symbols, self.overseas
+            self.use(new, dest)
+            try:
+                if self.backup.exists():
+                    self.backup.rename(tmp / "older")
+                if self.data.exists():
+                    self.data.rename(self.backup)
+                dest.rename(self.data)
+            except Exception:
+                self.snapshot, self.symbols, self.overseas = previous
+                if not self.data.exists() and self.backup.exists():
+                    self.backup.rename(self.data)
+                raise
+            # The new snapshot is already committed. A locked old file can
+            # stay in the backup folder until the next successful refresh.
+            if self.backup.exists():
+                try:
+                    self.backup.rename(tmp / "prior")
+                except OSError:
+                    pass
+
+    def preference(self):
+        try:
+            pref = self.market.read(self.prefs)
+            return pref if isinstance(pref, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def bars(self, ticker, step):
+        with self.lock:
+            bars = self.market.quotes(self.db, self.data, ticker, step)
+            bars = self.finance.chart(self.db, self.data, ticker, bars)
+            return self.foreign.extend(self.db, self.overseas.get(ticker), ticker, step, bars)
+
+
+class Channel(QObject):
+    # Expose only a message endpoint to the bundled page, never the window itself.
+    output = Signal(str, str)
+    done = Signal(str, str)
+
+    def __init__(self, library, smoke=False):
+        super().__init__()
+        self.library = library
+        self.smoke = smoke
+        self.busy = False
+        self.stop = threading.Event()
+        self.done.connect(self.finished)
+
+    def send(self, event, payload):
+        self.output.emit(event, json.dumps(payload, allow_nan=False, separators=(",", ":")))
+
+    @Slot(str)
+    def receive(self, raw):
+        if len(raw) > 150000:
+            return
+        lib = self.library
+        try:
+            msg = json.loads(raw)
+            cmd, ticker = msg["cmd"], msg.get("t")
+            if cmd == "ready":
+                if lib.snapshot:
+                    self.send("init", dict(lib.snapshot, pref=lib.preference()))
+                else:
+                    self.send("welcome", {"repair": lib.opening_error, "version": VERSION})
+            elif cmd == "visible" and self.smoke:
+                QApplication.exit(0)
+            elif cmd == "chart" and ticker in lib.symbols and msg["step"] in ("D", "W", "M"):
+                bars, info = lib.bars(ticker, msg["step"])
+                self.send("bars", {"id": msg["id"], "data": bars, "home": info})
+            elif cmd == "financials" and ticker in lib.symbols:
+                with lib.lock:
+                    rows = lib.finance.statement_table(lib.db, lib.data, ticker)
+                self.send("financials", {"t": ticker, "accounts": rows})
+            elif cmd == "save" and lib.snapshot and isinstance(msg["pref"], dict):
+                lib.market.write(lib.prefs, msg["pref"])
+            elif cmd == "link":
+                url = LINKS.get(msg["kind"])
+                if msg["kind"] == "finviz" and ticker in lib.symbols:
+                    url = "https://finviz.com/quote.ashx?t=" + quote(ticker, safe="")
+                if msg["kind"] == "sec" and str(msg.get("cik", "")).isdigit():
+                    url = "https://www.sec.gov/edgar/browse/?CIK=" + str(int(msg["cik"]))
+                if url:
+                    QDesktopServices.openUrl(QUrl(url))
+            elif cmd == "refresh" and not self.busy and not self.smoke:
+                self.busy = True
+                self.stop.clear()
+                threading.Thread(target=self.refresh, daemon=True).start()
+            elif cmd == "cancel" and self.busy:
+                self.stop.set()
+        except Exception:
+            self.send("message", "Could not complete this action. Check the local data and try again.")
+
+    def refresh(self):
+        def notice(text):
+            if self.stop.is_set():
+                raise Cancelled
+            self.send("progress", text)
+
+        def install(tmp, dest, new):
+            notice("Saving your library…")
+            self.library.install(tmp, dest, new)
+
+        try:
+            self.library.market.refresh(notice, install)
+            self.done.emit("updated", "")
+        except Cancelled:
+            self.done.emit("cancelled", "Download stopped. Verified files will be reused on retry.")
+        except ValueError as error:
+            self.done.emit("failed", str(error)[:240])
+        except Exception:
+            self.done.emit("failed", "Could not finish the download. Check your connection and free disk space, then retry.")
+
+    @Slot(str, str)
+    def finished(self, event, message):
+        self.busy = False
+        if event == "updated":
+            self.send(event, dict(self.library.snapshot, pref=self.library.preference()))
+        else:
+            self.send(event, message)
+
+
+class LocalPage(QWebEnginePage):
+    def acceptNavigationRequest(self, url, kind, main_frame):
+        return main_frame and url == INDEX
+
+    def createWindow(self, kind):
+        return None
+
+
+class Window(QMainWindow):
+    def __init__(self, library, smoke=False):
+        super().__init__()
+        self.setWindowTitle("StockLens")
+        self.setMinimumSize(960, 660)
+        self.resize(1440, 900)
+        self.view = QWebEngineView(self)
+        self.setCentralWidget(self.view)
+        self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+        self.view.setAcceptDrops(False)
+        page = LocalPage(self.view)
+        page.setBackgroundColor(QColor("#080e18"))
+        page.settings().setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, False)
+        self.view.setPage(page)
+        self.bridge = Channel(library, smoke)
+        self.channel = QWebChannel(page)
+        self.channel.registerObject("desktop", self.bridge)
+        page.setWebChannel(self.channel)
+        self.view.load(INDEX)
+
+    def closeEvent(self, event):
+        if self.bridge.busy:
+            event.ignore()
+            self.bridge.send("message", "A data update is running. Stop it or wait for it to finish.")
+        else:
+            event.accept()
+
+
+def main():
+    smoke = "--smoke-test" in sys.argv
+    app = QApplication([sys.argv[0]])
+    app.setApplicationName("StockLens")
+    app.setApplicationVersion(VERSION)
+    app.setDesktopFileName("stocklens")
+    app.setWindowIcon(QIcon(str(ROOT / "stocklens.svg")))
+    if smoke:
+        scratch = tempfile.TemporaryDirectory()
+        os.environ["STOCKLENS_HOME"] = scratch.name
+    home = Path(os.environ.get("STOCKLENS_HOME") or QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.AppLocalDataLocation)).expanduser().resolve()
+    os.environ["STOCKLENS_HOME"] = str(home)
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        instance = QLockFile(str(home / "stocklens.lock"))
+        instance.setStaleLockTime(0)
+        if not instance.tryLock(100):
+            raise RuntimeError("Close any other StockLens window and check write access to your data folder.")
+        window = Window(Library(home), smoke)
+    except Exception as exc:
+        if smoke:
+            raise
+        QMessageBox.critical(None, "StockLens could not open", str(exc))
+        return 1
+    if smoke:
+        import requests
+        if not Path(requests.certs.where()).is_file():
+            return 2
+        QTimer.singleShot(25000, lambda: app.exit(1))
+        window.show()
+    else:
+        window.showMaximized()
+    result = app.exec()
+    instance.unlock()
+    return result
+
+
+if __name__ == "__main__":
+    sys.exit(main())
