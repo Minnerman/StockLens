@@ -14,7 +14,9 @@ from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
-VERSION = "0.1.2"
+from app_updates import AppUpdates
+
+VERSION = "0.1.3"
 ROOT = Path(__file__).resolve().parent
 INDEX = QUrl.fromLocalFile(str(ROOT / "index.html"))
 LINKS = {
@@ -109,6 +111,7 @@ class Channel(QObject):
     # Expose only a message endpoint to the bundled page, never the window itself.
     output = Signal(str, str)
     done = Signal(str, str)
+    release_result = Signal(str)
 
     def __init__(self, library, smoke=False):
         super().__init__()
@@ -117,6 +120,13 @@ class Channel(QObject):
         self.busy = False
         self.stop = threading.Event()
         self.done.connect(self.finished)
+        self.release_result.connect(self.release_checked)
+        self.updates = AppUpdates(library.home, VERSION, self.release_result.emit)
+
+    @Slot(str)
+    def release_checked(self, latest):
+        self.updates.finish(latest)
+        self.send("appUpdates", self.updates.state())
 
     def send(self, event, payload):
         self.output.emit(event, json.dumps(payload, allow_nan=False, separators=(",", ":")))
@@ -134,6 +144,11 @@ class Channel(QObject):
                     self.send("init", dict(lib.snapshot, pref=lib.preference()))
                 else:
                     self.send("welcome", {"repair": lib.opening_error, "version": VERSION})
+                if not self.smoke:
+                    self.send("appUpdates", self.updates.state())
+            elif cmd == "appUpdates" and not self.smoke:
+                self.updates.handle(msg.get("action"))
+                self.send("appUpdates", self.updates.state())
             elif cmd == "visible" and self.smoke:
                 QApplication.exit(0)
             elif cmd == "chart" and ticker in lib.symbols and msg["step"] in ("D", "W", "M"):
@@ -147,6 +162,8 @@ class Channel(QObject):
                 lib.market.write(lib.prefs, msg["pref"])
             elif cmd == "link":
                 url = LINKS.get(msg["kind"])
+                if msg["kind"] == "release":
+                    url = self.updates.release_page()
                 if msg["kind"] == "finviz" and ticker in lib.symbols:
                     url = "https://finviz.com/quote.ashx?t=" + quote(ticker, safe="")
                 if msg["kind"] == "sec" and str(msg.get("cik", "")).isdigit():

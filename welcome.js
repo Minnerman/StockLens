@@ -33,7 +33,7 @@ function showWelcome({version,repair}){
    <div class="wordmark"><img src="stocklens.svg" alt="">Stock<span>Lens</span></div>
    <div class="artText">Explore companies<br>across <em>decades.</em></div>
    ${coverGraphic()}
-   <div class="artFooter"><span>US EQUITIES</span><span>STOCKLENS &nbsp; ${esc(version)}</span></div>
+   <div class="artFooter"><span>US EQUITIES</span><button id="setupCheckUpdates">Check for Updates</button><span>STOCKLENS &nbsp; ${esc(version)}</span></div>
   </div>
   <div class="setupContent">
    <div class="introKicker">GETTING STARTED</div>
@@ -51,6 +51,7 @@ function showWelcome({version,repair}){
  </div>`;
  document.body.append(card);
  $('syncSlot').append(statusCard);
+ $('setupCheckUpdates').onclick=checkApp;
  $('getData').onclick=()=>{downloadStatus('progress','Checking data sources…');send('refresh')};
  card.querySelectorAll('[data-provider]').forEach(b=>b.onclick=()=>send('link',{kind:b.dataset.provider}));
  $('getData').focus({preventScroll:true});

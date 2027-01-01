@@ -37,7 +37,7 @@ function init(snapshot){
  '<p><b>Last built '+date(db.asof)+'.</b> Source dates vary. Market capitalisation uses shares outstanding and the latest available closing price. Monthly and weekly candles use USD trades, provider split adjustments and no dividend reinvestment. The latest candle can be partial.</p>'+
  '<p><b>Earnings and valuation.</b> Hover over a chart for the reporting period and timing. Dates may be estimated. P/E requires positive earnings. Open the P/E guide for the ten-year calculation. The public download covers US trading history only.</p>'+
  '<p>£ market caps use £'+fmt(db.fx,4)+' per US dollar on '+date(db.fxdate)+'. Dividend Yield uses the past 365 days of distributions per share, including special dividends, divided by the latest closing price. Free Cash Flow Yield divides trailing 12-month operating cash flow less capital spending by market capitalisation. The four-month decline is measured from the highest closing price.</p>'+
- '<p>For personal research. Check significant figures against issuer filings. The desktop app keeps your screen, watchlist and downloads on this device. Updates contact data providers directly.</p>';
+ '<p>For personal research. Check significant figures against issuer filings. The desktop app keeps your screen, watchlist and downloads on this device. Data updates contact providers directly. App version checks contact GitHub.</p>';
  $('details').onclick=e=>{if(e.target.dataset.provider)send('link',{kind:e.target.dataset.provider})};
  $('sort').value=sort;
  applyTheme();viewHeaders();syncTools();run(true,true);
@@ -314,7 +314,54 @@ document.addEventListener('keydown',e=>{
  if(k==='e'||(k==='escape'&&document.querySelector('main.full')))$('expand').click();
  if(['m','w','d'].includes(k))step(k.toUpperCase());
 });
+
+// App version checks are independent of financial data and never install software.
+const versionDialog=$('appUpdates');
+let appUpdateState,updateTimer;
+function appUpdateAction(action){send('appUpdates',{action})}
+function checkAutomatically(){
+ if(appUpdateState?.automatic&&!appUpdateState.checking)appUpdateAction('auto');
+}
+function displayUpdates(state){
+ appUpdateState=state;
+ if(!updateTimer){
+  setTimeout(checkAutomatically,2500);
+  updateTimer=setInterval(checkAutomatically,3600000);
+ }
+ const {current,latest,available,notify,checking,failed}=state;
+ $('installedVersion').textContent='Installed version · '+current;
+ $('autoUpdates').checked=state.automatic;
+ $('updateSaveError').hidden=!state.saveError;
+ $('checkAgain').disabled=checking;
+ $('checkAgain').textContent=checking?'Checking…':failed?'Try again':'Check again';
+ $('releaseLink').hidden=checking||!available;
+ $('checkAgain').classList.toggle('primary',$('releaseLink').hidden);
+ $('releaseStatus').textContent=checking?'Checking GitHub…':failed?'Couldn’t check for updates':
+  available?'StockLens '+latest+' is available':'StockLens is up to date';
+ $('releaseHelp').textContent=checking?'Looking for the latest public release of StockLens.':
+  failed?'Check your internet connection or try again later.'+(available?' The last check found version '+latest+'.':''):
+  available?'Choose the installer for your computer on GitHub. Close StockLens before installing. Your data and watchlist stay on this device.':
+  'Use Update data to refresh prices and financial reports separately.';
+ $('checkUpdates').classList.toggle('hasUpdate',notify);
+ $('checkUpdates').title=notify?'StockLens '+latest+' is available':'Check for a new version of StockLens';
+ $('newVersion').textContent=available?'StockLens '+latest+' is available':'';
+ $('updateNotice').hidden=!notify||versionDialog.open;
+}
+function checkApp(){
+ versionDialog.showModal();
+ $('updateNotice').hidden=true;
+ if(appUpdateState)displayUpdates({...appUpdateState,checking:true,failed:false});
+ appUpdateAction('check');
+}
+$('checkUpdates').onclick=checkApp;
+$('checkAgain').onclick=()=>appUpdateAction('check');
+$('releaseLink').onclick=()=>send('link',{kind:'release'});
+$('autoUpdates').onchange=e=>appUpdateAction(e.target.checked?'enable':'disable');
+$('dismissUpdate').onclick=()=>appUpdateAction('dismiss');
+$('showUpdate').onclick=()=>{versionDialog.showModal();$('updateNotice').hidden=true};
+
 window.deliver=(event,value)=>{
+ if(event==='appUpdates'){displayUpdates(value);return}
  if(event==='welcome'){showWelcome(value);return}
  if(event==='init'||event==='updated'){
   finishSetup();$('update').disabled=false;init(value);

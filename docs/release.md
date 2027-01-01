@@ -19,11 +19,11 @@ git remote add origin https://github.com/YOUR-ACCOUNT/StockLens.git
 git push -u origin main
 ```
 
-When ready for the draft, tag the tested revision.
+When ready for the draft, tag the tested revision. Use the format `vMAJOR.MINOR.PATCH`, matching `VERSION` in `stocklens.py`. Mark the published stable release as latest so the in-app update check detects it. The checker uses the public Minnerman/StockLens repository specified in `app_updates.py`. Forks should change both repository URLs before publishing their own builds.
 
 ```sh
-git tag v0.1.2
-git push origin v0.1.2
+git tag v0.1.3
+git push origin v0.1.3
 ```
 
 ## Local development and packaging

@@ -30,6 +30,9 @@
 </div><div class="spacer"></div>
 <button id="info" title="Sources and coverage"><i></i><span id="asof">Loading local prices…</span><svg class="icon info" aria-hidden="true"><use href="#ico-info"/></svg></button>
 <button id="theme" aria-label="Switch colour theme"><span id="themeIcon"><svg class="icon sun" aria-hidden="true"><use href="#ico-sun"/></svg><svg class="icon moon" aria-hidden="true"><use href="#ico-moon"/></svg></span><span id="themeText">Light mode</span></button>
+<button id="checkUpdates" title="Check for a new version of StockLens" aria-haspopup="dialog" aria-controls="appUpdates">
+ <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+ Check for Updates</button>
 <button id="update"><svg class="icon refresh" aria-hidden="true"><use href="#ico-refresh"/></svg> Update data</button></header>
 <main>
 <section class="workspace">
@@ -109,6 +112,26 @@
 </form></dialog>
 <dialog id="about"><div class="dtitle"><h3>Market data</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div>
 <div id="details"></div><div class="actions"><button data-link="prices">Price data <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button><button data-link="quotes">Finviz <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button><button data-link="directory">Nasdaq <svg class="icon external" aria-hidden="true"><use href="#ico-external"/></svg></button></div></dialog>
-<dialog id="confirm"><div class="dtitle"><h3>Update local data?</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div><p>StockLens will check the public sources for changed files. A full update can download about 700 MB. You can continue browsing while it runs.</p><div class="actions"><button class="close">Cancel</button><div class="spacer"></div><button id="download" class="primary">Check for updates</button></div></dialog>
+<dialog id="appUpdates" aria-labelledby="updatesTitle">
+ <div class="dtitle"><h3 id="updatesTitle">StockLens updates</h3><div class="spacer"></div><button class="close" aria-label="Close">×</button></div>
+ <div class="releaseStatus">
+  <img src="stocklens.svg" width="42" height="42" alt="">
+  <div><strong id="releaseStatus" role="status"></strong><div id="installedVersion"></div></div>
+ </div>
+ <p id="releaseHelp"></p>
+ <label class="automatic"><input type="checkbox" id="autoUpdates" aria-describedby="autoHelp">Automatically check for new versions</label>
+ <p id="autoHelp">StockLens checks GitHub daily while the app is open. You decide when to download and install an update.</p>
+ <div id="updateSaveError" role="alert" hidden>Couldn’t save your update settings on this device.</div>
+ <div class="actions">
+  <button class="close">Close</button><div class="spacer"></div>
+  <button id="checkAgain" class="primary">Check again</button>
+  <button id="releaseLink" class="primary" hidden>View release on GitHub ↗</button>
+ </div>
+</dialog>
+<div id="updateNotice" hidden>
+ <div><strong role="status" id="newVersion"></strong><button id="showUpdate">View details →</button></div>
+ <button id="dismissUpdate" title="Dismiss this version" aria-label="Dismiss this version">×</button>
+</div>
+<dialog id="confirm"><div class="dtitle"><h3>Update local data?</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div><p>StockLens will check the public sources for changed files. A full update can download about 700 MB. You can continue browsing while it runs.</p><div class="actions"><button class="close">Cancel</button><div class="spacer"></div><button id="download" class="primary">Update data</button></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="app.js"></script><script src="financials.js"></script><script src="chart.js"></script><script src="qrc:///qtwebchannel/qwebchannel.js"></script><script src="welcome.js"></script></body></html>

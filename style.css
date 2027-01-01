@@ -302,3 +302,39 @@ header{position:relative;z-index:5;white-space:nowrap}
 }
 @media(max-height:760px){#stockSearch{height:33px}}
 @media(max-width:1170px){.search{gap:5px;padding-inline:7px}.search #query{font-size:12px;padding-inline:0}}
+
+/* Keep app releases separate from the financial data controls. */
+#checkUpdates{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;border:1px solid var(--border,#475d64);padding:8px 11px;position:relative}
+#checkUpdates.hasUpdate:after{content:"";border-radius:50%;height:9px;width:9px;background:#53e0b9;box-shadow:0 0 0 2px var(--header,#10272f);position:absolute;right:0;top:-3px}
+#appUpdates{width:465px}
+#appUpdates .dtitle .close,#dismissUpdate{font-size:22px;line-height:1;padding:3px 7px;color:var(--muted)}
+.releaseStatus{display:flex;align-items:center;gap:14px;border-radius:10px;background:var(--light);padding:16px;margin:19px 0 12px}
+#releaseStatus{font-size:16px;letter-spacing:-.25px}
+#installedVersion,#appUpdates #autoHelp{color:var(--muted);font-size:13px;margin-top:5px}
+#releaseHelp{margin:10px 0 19px}
+.automatic{display:flex;align-items:center;gap:9px;font-weight:600;cursor:pointer}
+#autoUpdates{width:16px;height:16px;accent-color:var(--accent);margin:0;cursor:pointer}
+#appUpdates #autoHelp{padding-left:25px;margin-bottom:17px}
+#appUpdates .actions button{font-size:13px;padding:9px 11px}
+#updateSaveError{color:var(--red)}
+#updateNotice{position:fixed;z-index:10;bottom:20px;right:20px;display:flex;align-items:flex-start;gap:15px;padding:15px 12px 11px 18px;border:1px solid var(--accent);border-radius:12px;background:var(--surface);box-shadow:0 9px 32px #0004;color:var(--ink)}
+#newVersion,#showUpdate{display:block}
+#showUpdate{padding:5px 0 2px;color:var(--accent);font-size:13px}
+#showUpdate:hover{text-decoration:underline;background:none}
+@media(max-width:1340px){
+ header{gap:10px;padding-inline:12px}
+ #themeText,#lookupKey{display:none}
+ #stockSearch{flex-basis:245px}
+ .market{margin-left:0;padding-left:11px}
+}
+@media(max-width:1150px){
+ header{gap:6px}
+ #checkUpdates,#update,#info,#theme{padding-inline:7px}
+ #stockSearch{flex-basis:222px}
+ .market{font-size:12px;padding-left:8px}
+}
+@media(max-width:1030px){.market{display:none}}
+@media(max-width:1010px){
+ #info i,#checkUpdates svg{display:none}
+ #info,#checkUpdates,#update{font-size:12px}
+}
