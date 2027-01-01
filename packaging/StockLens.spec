@@ -7,10 +7,12 @@ from pathlib import Path
 root = Path(SPECPATH).parent
 build = root / 'build'
 assets = ['index.html', 'app.js', 'chart.js', 'financials.js', 'welcome.js', 'welcome.css',
-          'style.css', 'stocklens.svg', 'README.md', 'LICENSE', 'THIRD_PARTY.md']
+          'style.css', 'i18n.js', 'i18n.css', 'install.js', 'stocklens.svg',
+          'README.md', 'README.fa.md', 'LICENSE', 'THIRD_PARTY.md']
 files = [(str(root / filename), '.') for filename in assets]
 files += [(str(build / 'stocklens.png'), '.'), (str(root / 'packaging/licenses'), 'licenses')]
-for name in ('requests', 'certifi', 'charset_normalizer', 'idna', 'urllib3', 'duckdb', 'pyinstaller'):
+for name in ('requests', 'certifi', 'charset_normalizer', 'idna', 'urllib3', 'duckdb', 'pyinstaller',
+             'cryptography', 'cffi', 'pycparser'):
     for f in distribution(name).files or []:
         if '.dist-info/licenses/' in f.as_posix():
             files.append((str(f.locate()), 'licenses/' + name))
@@ -38,5 +40,6 @@ if sys.platform == 'darwin':
     app = BUNDLE(bundle, name='StockLens.app', icon=str(build / icon),
                  bundle_identifier='app.stocklens.desktop', version=version,
                  info_plist={'CFBundleShortVersionString': version,
+                             'LSFileQuarantineEnabled': True,
                              'NSHighResolutionCapable': True,
                              'LSApplicationCategoryType': 'public.app-category.finance'})

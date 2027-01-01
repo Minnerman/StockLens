@@ -8,7 +8,7 @@ const price=x=>x==null?'—':fmt(x,x<1?4:2);
 const sign=x=>x==null?'—':(x>0?'+':'')+fmt(x)+'%';
 const tone=x=>x==null||x===0?'':x>0?'up':'down';
 function short(n){if(n==null)return '—';for(const [unit,p] of [['T',1e12],['B',1e9],['M',1e6],['K',1e3]])if(Math.abs(n)>=p)return fmt(n/p,Math.abs(n/p)>=100?0:Math.abs(n/p)>=10?1:2)+unit;return fmt(n,0)}
-function date(d,month=false){return new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{day:month?undefined:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
+function date(d,month=false){return new Date(d+'T12:00:00Z').toLocaleDateString(isPersian()?'fa-IR-u-ca-gregory-nu-latn':'en-GB',{day:month?undefined:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
 const limits={cap:'Market cap',pe:'P/E · trailing',peMedian:'10Y median P/E (×)',discount:'Below 10Y average P/E (%)',medianDiscount:'Below 10Y median P/E (%)',div:'Dividend Yield (%)',fcfYield:'Free Cash Flow Yield (%)',emp:'Employees',price:'Share price ($)',sales:'Sales ($ millions)',margin:'Net margin (%)',draw:'Below 4M high (%)',perf:'10Y price gain (%)'};
 const order={cap:'Market cap',t:'Ticker',price:'Price',change:'Day %',pe:'P/E',peAvg:'10Y average P/E',peMedian:'10Y median P/E',discount:'Below 10Y average',medianDiscount:'Below 10Y median',div:'Dividend Yield',fcfYield:'Free Cash Flow Yield',emp:'Employees',draw:'4M decline',perf:'10Y gain',sales:'Sales',margin:'Margin'};
 const defaults=()=>({cur:'USD',unit:1000,sector:'',industry:'',domestic:false,exclude:false,omit:[],cap:[10,null]});
@@ -22,7 +22,11 @@ function toast(msg,delay=4200){clearTimeout(toastId);$('toast').textContent=msg;
 function currency(f=filter){return f.cur==='GBP'?'£':'$'}
 function factor(f=filter){return f.cur==='GBP'?db.fx:1}
 function cap(r){return currency()+short(r.cap*1e6*factor())}
-function options(values,label){return '<option value="">'+label+'</option>'+[...new Set(values.filter(Boolean))].sort().map(x=>'<option>'+esc(x)+'</option>').join('')}
+function options(values,label){
+ const vals=[...new Set(values.filter(Boolean))];
+ if(isPersian())vals.sort((a,b)=>tr(a).localeCompare(tr(b),'fa'));else vals.sort();
+ return '<option value="">'+tr(label)+'</option>'+vals.map(x=>'<option value="'+esc(x)+'">'+esc(tr(x))+'</option>').join('');
+}
 function init(snapshot){
  db=snapshot;rows=snapshot.rows;
  if(snapshot.pref){
@@ -30,9 +34,21 @@ function init(snapshot){
   filter={...defaults(),...p.filter};interval=p.interval||'M';years=p.years??10;logPrice=p.logPrice||false;ticker=p.ticker||'';favourites=new Set(p.favourites||[]);sort=p.sort||'cap';direction=p.direction||-1;
  }
  for(let r of rows){r.change=r.prev?100*(r.price/r.prev-1):null;r.key=(r.t+' '+r.n).toLowerCase()}
- $('asof').textContent='Prices through '+date(db.through);
+ renderDirectory();
+ applyTheme();viewHeaders();syncTools();run(true,true);
+ if(document.activeElement===lookup)searchLibrary();
+}
+function renderDirectory(){
+ $('asof').textContent=tr('Prices through')+' '+date(db.through);
  $('sector').innerHTML=options(rows.map(x=>x.sec),'All sectors');
- $('details').innerHTML='<p><b>'+fmt(rows.length,0)+' US-listed tickers</b> with recent prices and estimated market caps above $10 million. Includes international companies and separate share classes. Coverage can be incomplete.</p>'+
+ $('details').innerHTML=isPersian()?
+ '<p><b>'+fmt(rows.length,0)+' نماد در بازار آمریکا</b> با قیمت‌های اخیر و ارزش بازار برآوردی بیش از ۱۰ میلیون دلار. این فهرست شامل شرکت‌های بین‌المللی و انواع مختلف سهام یک شرکت است و ممکن است کامل نباشد.</p>'+
+ '<p><b>قیمت‌ها تا '+date(db.through)+'</b> · داده‌های <button data-provider="prices">Defeat Beta</button> در Hugging Face با مجوز <button data-provider="licence">ODC-By</button> شامل اطلاعات Yahoo Finance و فهرست نمادهای Nasdaq Trader است. استاک‌لنز نمودارها، نسبت‌های مالی و نتایج غربالگری را روی این دستگاه محاسبه می‌کند.</p>'+
+ '<p><b>آخرین پردازش در '+date(db.asof)+'</b> · تاریخ منابع متفاوت است. ارزش بازار از تعداد سهام منتشرشده و آخرین قیمت پایانی به دست می‌آید. شمع‌های ماهانه و هفتگی بر اساس معاملات دلاری، با تعدیل تجزیهٔ سهام و بدون سرمایه‌گذاری مجدد سود نقدی رسم می‌شوند. آخرین شمع ممکن است کامل نباشد.</p>'+
+ '<p><b>سود و ارزش‌گذاری</b> · نشانگر را روی نمودار ببرید تا دوره و زمان گزارش نمایش داده شود. تاریخ‌ها ممکن است برآوردی باشند. نسبت P/E فقط برای سود مثبت محاسبه می‌شود. روش محاسبات ده‌ساله در راهنمای P/E آمده است. نسخهٔ عمومی فقط سابقهٔ معاملات آمریکا را پوشش می‌دهد.</p>'+
+ '<p>نرخ تبدیل ارزش بازار در '+date(db.fxdate)+' برابر با '+fmt(db.fx,4)+' پوند برای هر دلار آمریکا بوده است. بازده سود نقدی از تقسیم مجموع سود نقدی هر سهم در ۳۶۵ روز گذشته، شامل سودهای ویژه، بر آخرین قیمت پایانی به دست می‌آید. بازده جریان نقدی آزاد برابر است با جریان نقدی عملیاتی منهای مخارج سرمایه‌ای در ۱۲ ماه گذشته، تقسیم بر ارزش بازار. افت چهارماهه از بالاترین قیمت پایانی محاسبه می‌شود.</p>'+
+ '<p>برای پژوهش شخصی. ارقام مهم را با گزارش‌های شرکت تطبیق دهید. تنظیمات، دیده‌بان و فایل‌های دریافتی روی دستگاه شما می‌مانند. برای به‌روزرسانی داده‌ها با تأمین‌کنندگان و برای بررسی نسخهٔ جدید با گیت‌هاب ارتباط برقرار می‌شود.</p>':
+ '<p><b>'+fmt(rows.length,0)+' US-listed tickers</b> with recent prices and estimated market caps above $10 million. Includes international companies and separate share classes. Coverage can be incomplete.</p>'+
  '<p><b>Prices through '+date(db.through)+'.</b> StockLens uses the <button data-provider="prices">Defeat Beta financial database</button> on Hugging Face (<button data-provider="licence">ODC-By</button>), including Yahoo Finance data, and the Nasdaq Trader symbol directory. StockLens calculates candles, financial ratios and screen results locally.</p>'+
  '<p><b>Last built '+date(db.asof)+'.</b> Source dates vary. Market capitalisation uses shares outstanding and the latest available closing price. Monthly and weekly candles use USD trades, provider split adjustments and no dividend reinvestment. The latest candle can be partial.</p>'+
  '<p><b>Earnings and valuation.</b> Hover over a chart for the reporting period and timing. Dates may be estimated. P/E requires positive earnings. Open the P/E guide for the ten-year calculation. The public download covers US trading history only.</p>'+
@@ -40,8 +56,6 @@ function init(snapshot){
  '<p>For personal research. Check significant figures against issuer filings. The desktop app keeps your screen, watchlist and downloads on this device. Data updates contact providers directly. App version checks contact GitHub.</p>';
  $('details').onclick=e=>{if(e.target.dataset.provider)send('link',{kind:e.target.dataset.provider})};
  $('sort').value=sort;
- applyTheme();viewHeaders();syncTools();run(true,true);
- if(document.activeElement===lookup)searchLibrary();
 }
 function matches(r,f){
  if(f.omit?.includes(r.t))return false;
@@ -66,13 +80,13 @@ function run(keep=false,restoreChart=false){
   if(a[sort]==null||b[sort]==null)return (a[sort]==null)-(b[sort]==null);
   return direction*(sort==='t'?a.t.localeCompare(b.t):a[sort]-b[sort]);
  });
- $('count').textContent=fmt(list.length,0);
- $('count').title='Tickers · '+fmt(new Set(list.map(x=>x.cik||x.t)).size,0)+' distinct issuers by available identifiers';
+ renderCount();
  $('clear').textContent=q?'×':'/';
- $('watch').classList.toggle('on',watch);$('watch').setAttribute('aria-pressed',String(watch));
+ $('watch').classList.toggle('on',watch);
+ $('watch').setAttribute('aria-pressed',String(watch));
  $('space').style.height=(list.length*rowSize)+'px';
  $('list').hidden=!list.length;$('empty').hidden=!!list.length;
- $('empty').querySelector('span').textContent=watch?'Star a company or turn off watchlist mode.':'Try a different ticker or filter.';
+
  let [min,max]=filter.cap||[],floor=min*filter.unit;
  let quick=max!=null?'custom':filter.cur==='GBP'?(floor===10000?'gbp':'custom'):floor<=10?'all':[1000,10000,50000].includes(floor)?String(floor):'custom';
  $('quick').value=quick;$('quick').dataset.saved=quick;
@@ -84,22 +98,31 @@ function run(keep=false,restoreChart=false){
  const outside=restoreChart&&pos<0?rows.find(r=>r.t===ticker):undefined;
  pick(list.length?Math.max(0,pos):-1,true,outside);
 }
+function renderCount(){
+ $('count').textContent=fmt(list.length,0);
+ const issuers=fmt(new Set(list.map(x=>x.cik||x.t)).size,0);
+ $('count').title=isPersian()?'تعداد نمادها · '+issuers+' ناشر مجزا بر اساس شناسه‌های موجود':'Tickers · '+issuers+' distinct issuers by available identifiers';
+ $('empty').querySelector('span').textContent=tr(watch?'Star a company or turn off watchlist mode.':'Try a different ticker or filter.');
+}
 function renderList(){
  const start=Math.max(0,Math.floor($('list').scrollTop/rowSize)-3);
  $('virtual').style.transform='translateY('+(start*rowSize)+'px)';
  $('virtual').innerHTML=list.slice(start,start+Math.ceil($('list').clientHeight/rowSize)+7).map((r,j)=>{
  let st=favourites.has(r.t);
- return '<button class="row '+(r===active?'selected':'')+'" data-i="'+(j+start)+'" title="'+esc(r.n)+'"><span class="label"><span class="sstar '+(st?'on':'')+'" title="Toggle watchlist"><svg class="icon star" aria-hidden="true"><use href="#ico-star"/></svg></span><div><b>'+esc(r.t)+'</b><small>'+esc(r.n)+'</small></div></span>'+rowValues(r)+'</button>';
+ return '<button class="row '+(r===active?'selected':'')+'" data-i="'+(j+start)+'" title="'+esc(r.n)+'"><span class="label"><span class="sstar '+(st?'on':'')+'" title="'+tr('Toggle watchlist')+'"><svg class="icon star" aria-hidden="true"><use href="#ico-star"/></svg></span><div><b>'+esc(r.t)+'</b><small>'+esc(r.n)+'</small></div></span>'+rowValues(r)+'</button>';
  }).join('');
 }
 function setText(id,txt,cls=''){$(id).textContent=txt;$(id).className=cls}
-function pick(i,focus=false,stock=list[i]){
- idx=i; active=stock;
+function renderPosition(i){
  const outside=!!list[i]&&active!==list[i];
  $('position').hidden=outside;
  $('resumeList').hidden=!outside;
- if(outside)$('resumeList').textContent='Back to '+list[i].t;
- $('position').textContent=i<0?'No results':fmt(i+1,0)+' of '+fmt(list.length,0);
+ if(outside)$('resumeList').textContent=tr('Back to')+' '+list[i].t;
+ $('position').textContent=i<0?tr('No results'):fmt(i+1,0)+' '+tr('of')+' '+fmt(list.length,0);
+}
+function pick(i,focus=false,stock=list[i]){
+ idx=i; active=stock;
+ renderPosition(i);
  $('prev').disabled=i<=0;$('next').disabled=i<0||i>=list.length-1;
  if(focus&&i>=0){
   let el=$('list'),top=i*rowSize;
@@ -109,29 +132,34 @@ function pick(i,focus=false,stock=list[i]){
  $('fav').disabled=$('go').disabled=$('financials').disabled=$('peHow').disabled=!active;
  if(!active){
   serial++;clearTimeout(chartId);clearBars();for(let id of ['ticker','name','price','delta','bio','peCurrent','peAvg','peMedian','peDiff','context','metrics','companyInfo','ohlc','period','ret','dates'])$(id).textContent='';
-  $('notice').textContent='No matching companies. Adjust the filters to see a chart.';$('notice').hidden=false;return;
+  $('notice').textContent=tr('No matching companies. Adjust the filters to see a chart.');$('notice').hidden=false;return;
  }
- let r=active;ticker=r.t;
+ ticker=active.t;
+ renderCompany(active);
+ loadBars();save();
+}
+function ltr(text){return isPersian()?'\u2066'+text+'\u2069':text}
+function renderCompany(r){
  setText('ticker',ticker);setText('name',r.n);$('name').title=r.n;
- $('context').innerHTML=(r.ex?'<b>'+esc(r.ex)+'</b>':'')+esc([r.sec,r.ind,r.date!==db.through?'Last trade '+date(r.date):''].filter(Boolean).join('   ·   '));
+ $('context').innerHTML=(r.ex?'<b>'+esc(r.ex)+'</b>':'')+esc([tr(r.sec),tr(r.ind),r.date!==db.through?tr('Last trade')+' '+date(r.date):''].filter(Boolean).join('   ·   '));
  setText('price','$'+price(r.price));
- setText('delta',r.prev?(r.price>=r.prev?'+':'')+fmt(r.price-r.prev,r.price<1?4:2)+'  ('+sign(r.change)+')  1D':'—',tone(r.change));
+ setText('delta',r.prev?(r.price>=r.prev?'+':'')+fmt(r.price-r.prev,r.price<1?4:2)+'  ('+sign(r.change)+(isPersian()?')  یک روز':')  1D'):'—',tone(r.change));
  star();valuationHeader(r);
  const percent=value=>value==null?'—':fmt(value)+'%';
+ const capSource=isPersian()&&r.capsrc?.startsWith('Close × shares on ')?'قیمت پایانی × تعداد سهام در '+date(r.capsrc.slice(-10)):tr(r.capsrc);
  const metrics=[
-  ['Market cap',cap(r),r.capsrc],
+  ['Market cap',cap(r),capSource],
   [/annual/i.test(r.peSrc)?'EPS · Annual':'EPS · TTM',r.eps==null?'—':'$'+fmt(r.eps),/annual/i.test(r.peSrc)?'Latest available annual earnings per share':'Earnings per share, trailing 12 months'],
   ['Employees',fmt(r.emp,0)],
   ['Dividend Yield',percent(r.div),'Distributions per share over the past 365 days, including special dividends, divided by the latest closing price'],
   ['Free Cash Flow Yield',percent(r.fcfYield),'Operating cash flow less capital spending over the trailing 12 months, divided by market capitalisation'],
   ['4M decline',percent(r.draw),'Below the highest closing price in four months']
  ];
- $('metrics').innerHTML=metrics.map(([name,v,tip])=>'<div class="metric" title="'+esc(tip||name)+'">'+name+'<strong>'+esc(v)+'</strong></div>').join('');
- setText('companyInfo',[r.country,'52W  $'+price(r.lo)+' – $'+price(r.hi),r.perf!=null?'10Y to date  '+sign(r.perf):'',r.sales!=null?'Sales  $'+short(r.sales*1e6):'',r.margin!=null?'Margin  '+fmt(r.margin,1)+'%':''].filter(Boolean).join('    ·    '));
- $('companyInfo').title=$('companyInfo').textContent+'  ·  '+r.capsrc+(r.rep?'  ·  Accounts through '+r.rep:'');
- loadBars();save();
+ $('metrics').innerHTML=metrics.map(([name,v,tip])=>'<div class="metric" title="'+esc(tr(tip||name))+'">'+esc(tr(name))+'<strong>'+esc(v)+'</strong></div>').join('');
+ setText('companyInfo',[tr(r.country),tr('52W')+'  '+ltr('$'+price(r.lo)+' – $'+price(r.hi)),r.perf!=null?tr('10Y to date')+'  '+ltr(sign(r.perf)):'',r.sales!=null?tr('Sales')+'  '+ltr('$'+short(r.sales*1e6)):'',r.margin!=null?tr('Margin')+'  '+ltr(fmt(r.margin,1)+'%'):''].filter(Boolean).join('    ·    '));
+ $('companyInfo').title=$('companyInfo').textContent+'  ·  '+capSource+(r.rep?'  ·  '+tr('Accounts through')+' '+r.rep:'');
 }
-function star(){const on=favourites.has(ticker);$('fav').classList.toggle('on',on);$('fav').setAttribute('aria-pressed',String(on));$('fav').title=(on?'Remove from':'Add to')+' watchlist (F)'}
+function star(){const on=favourites.has(ticker);$('fav').classList.toggle('on',on);$('fav').setAttribute('aria-pressed',String(on));$('fav').title=tr(on?'Remove from watchlist (F)':'Add to watchlist (F)')}
 function toggle(t){if(!t)return;favourites.has(t)?favourites.delete(t):favourites.add(t);if(watch)run(true,active!==list[idx]);else{star();renderList()}save()}
 function clearBars(){
  home=null;allBars=bars=[];$('historyTools').hidden=true;
@@ -145,24 +173,27 @@ function historyMode(include){
   $(id).classList.toggle('on',on);$(id).setAttribute('aria-pressed',String(on));
  }
  $('notice').hidden=bars.length>0;
- if(!bars.length)$('notice').textContent='No valid candles available';
+ if(!bars.length)$('notice').textContent=tr('No valid candles available');
  syncTools();resetRange();
 }
 function receiveBars(value){
  allBars=value.data;
  home=allBars[0]?.[13]?value.home:null;
  $('historyTools').hidden=!home;
+ renderHistory();
+ historyMode(extended);
+}
+function renderHistory(){
  if(home){
   const factor=Number(home.ratio).toLocaleString('en-US',{maximumSignificantDigits:8});
   const fx=home.currency==='USD'?'USD':home.currency+' → USD';
   $('homeLabel').textContent=home.symbol+' · '+fx+' · ×'+factor;
-  $('historyHow').title='Reconstructed prices from '+home.symbol+' · US prices from '+date(home.firstUS)+' · Click for details';
+  $('historyHow').title=isPersian()?'بازسازی قیمت‌ها با استفاده از '+home.symbol+' · قیمت‌های آمریکا از '+date(home.firstUS)+' · برای جزئیات کلیک کنید':'Reconstructed prices from '+home.symbol+' · US prices from '+date(home.firstUS)+' · Click for details';
   $('homePeriod').textContent=home.symbol+' · '+date(home.first)+' – '+date(home.through);
-  $('homeMethod').textContent='StockLens uses '+factor+' local '+(Number(home.ratio)===1?'unit':'units')+' of '+home.symbol+' for each US-listed '+ticker+' security. It applies this ratio to daily prices'+(home.currency==='USD'?' in USD':' converted from '+home.currency+' to USD at historical exchange rates')+'. US prices in StockLens begin on '+date(home.firstUS)+'.';
+  $('homeMethod').textContent=isPersian()?'هر سهم '+ticker+' در آمریکا معادل '+factor+' واحد از نماد '+home.symbol+' در بازار اصلی است. استاک‌لنز این نسبت را برای قیمت‌های روزانهٔ '+(home.currency==='USD'?'دلاری':'تبدیل‌شده از '+home.currency+' به دلار آمریکا با نرخ‌های تاریخی ارز')+' اعمال می‌کند. قیمت‌های بازار آمریکا از '+date(home.firstUS)+' در دسترس‌اند.':'StockLens uses '+factor+' local '+(Number(home.ratio)===1?'unit':'units')+' of '+home.symbol+' for each US-listed '+ticker+' security. It applies this ratio to daily prices'+(home.currency==='USD'?' in USD':' converted from '+home.currency+' to USD at historical exchange rates')+'. US prices in StockLens begin on '+date(home.firstUS)+'.';
   if(home.note)$('homeMethod').textContent+=' '+home.note;
-  $('homeSource').textContent=home.source?'Source · '+home.source:'';
+  $('homeSource').textContent=home.source?tr('Source')+' · '+home.source:'';
  }
- historyMode(extended);
 }
 $('extended').onclick=()=>historyMode(true);
 $('usOnly').onclick=()=>historyMode(false);
@@ -170,7 +201,7 @@ $('historyHow').onclick=()=>$('historyInfo').showModal();
 function loadBars(){
  if(!active)return;
  const id=++serial;clearTimeout(chartId);clearBars();
- $('notice').textContent='Loading '+ticker+'…';$('notice').hidden=false;
+ $('notice').textContent=tr('Loading')+' '+ticker+'…';$('notice').hidden=false;
  for(let field of ['period','ret','ohlc','dates'])$(field).textContent='';
  chartId=setTimeout(()=>send('chart',{t:ticker,step:interval,id}),22);
 }
@@ -194,19 +225,22 @@ function fillForm(f){
 function industries(){$('industry').innerHTML=options(rows.filter(r=>!$('sector').value||r.sec===$('sector').value).map(r=>r.ind),'All industries')}
 function readForm(){
  let f={cur:$('cur').value,unit:+$('unit').value,sector:$('sector').value,industry:$('industry').value,domestic:$('domestic').checked,exclude:$('exclude').checked};
- f.omit=[...new Set($('omit').value.toUpperCase().split(/[\s,]+/).filter(Boolean).map(t=>t.replace(/^(\w+)\.(\w)$/,'$1-$2')))];
+ f.omit=[...new Set($('omit').value.toUpperCase().split(/[\s,،]+/).filter(Boolean).map(t=>t.replace(/^(\w+)\.(\w)$/,'$1-$2')))];
  for(let k of Object.keys(limits))f[k]=[0,1].map(i=>$(k+i).value===''?null:+$(k+i).value);
  return f;
 }
 function preview(){
  let f=readForm();
  const count=filtered(f).length;
- $('apply').textContent='Show '+fmt(count,0)+(count===1?' ticker':' tickers');
- $('note').textContent='Enter 25 under Below 10Y median P/E to find stocks at least 25% below their median. Leave the average blank to use only the median. Active limits exclude missing data. Only the cap minimum is exclusive. £1 = $'+fmt(1/db.fx,4)+'.';
+ $('apply').textContent=isPersian()?'نمایش '+fmt(count,0)+' نماد':'Show '+fmt(count,0)+(count===1?' ticker':' tickers');
+ $('note').textContent=isPersian()?'برای یافتن سهم‌هایی که P/E آن‌ها حداقل ۲۵٪ زیر میانهٔ ده‌ساله است، عدد ۲۵ را در حداقل «زیر میانهٔ ۱۰ ساله» وارد کنید. برای استفاده از میانه به‌تنهایی، میانگین را خالی بگذارید. فیلترهای فعال موارد فاقد داده را حذف می‌کنند. فقط حداقل ارزش بازار از بازه خارج است. هر پوند برابر با '+fmt(1/db.fx,4)+' دلار است.':'Enter 25 under Below 10Y median P/E to find stocks at least 25% below their median. Leave the average blank to use only the median. Active limits exclude missing data. Only the cap minimum is exclusive. £1 = $'+fmt(1/db.fx,4)+'.';
 }
 function showFilters(){fillForm(filter);$('panel').showModal()}
-$('bounds').innerHTML=Object.entries(limits).map(([k,v])=>'<div class="bound"><label for="'+k+'0">'+v+'</label>'+['Min','Max'].map((m,i)=>'<input type="number" step="any" aria-label="'+v+' '+m+'" placeholder="'+m+'" id="'+k+i+'">').join('')+'</div>').join('');
-$('sort').innerHTML=Object.entries(order).map(([k,v])=>'<option value="'+k+'">Sort · '+v+'</option>').join('');
+function localiseForm(){
+ $('bounds').innerHTML=Object.entries(limits).map(([k,v])=>'<div class="bound"><label for="'+k+'0">'+tr(v)+'</label>'+['Min','Max'].map(tr).map((m,i)=>'<input type="number" step="any" aria-label="'+tr(v)+' '+m+'" placeholder="'+m+'" id="'+k+i+'">').join('')+'</div>').join('');
+ $('sort').innerHTML=Object.entries(order).map(([k,v])=>'<option value="'+k+'">'+tr('Sort')+' · '+tr(v)+'</option>').join('');
+}
+localiseForm();
 $('panel').onclose=()=>{$('quick').value=$('quick').dataset.saved};$('filters').onclick=showFilters;$('sector').oninput=industries;$('form').oninput=preview;
 $('form').onsubmit=e=>{e.preventDefault();filter=readForm();$('panel').close();run(true);save()};
 $('resetForm').onclick=()=>fillForm({...defaults(),cap:[10,null],unit:1});
@@ -229,7 +263,7 @@ $('virtual').onclick=e=>{let b=e.target.closest('.row');if(!b)return;let i=+b.da
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1);
 $('interval').onclick=e=>{if(e.target.dataset.v)step(e.target.dataset.v)};
 $('range').onclick=e=>{if(e.target.dataset.v)chooseRange(+e.target.dataset.v)};
-$('expand').onclick=()=>{const full=document.querySelector('main').classList.toggle('full');$('expand').title=full?'Restore screener (E)':'Expand chart (E)';$('expand').setAttribute('aria-label',$('expand').title);requestAnimationFrame(renderList)};
+$('expand').onclick=()=>{const full=document.querySelector('main').classList.toggle('full');$('expand').title=tr(full?'Restore screener (E)':'Expand chart (E)');$('expand').setAttribute('aria-label',$('expand').title);requestAnimationFrame(renderList)};
 $('log').onclick=()=>{logPrice=!logPrice;syncTools();paint();save()};
 $('info').onclick=()=>$('about').showModal();$('go').onclick=()=>send('link',{kind:'finviz',t:ticker});
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -269,7 +303,7 @@ function searchLibrary(){
  // Within each rank the library is already ordered by market capitalisation.
  const hits=ranked.flat();
  suggestions=hits.slice(0,8);
- $('lookupStatus').textContent=hits.length?'All stocks · '+fmt(hits.length,0)+(hits.length===1?' match':' matches'):'No matches in the full library';
+ $('lookupStatus').textContent=hits.length?tr('All stocks')+' · '+fmt(hits.length,0)+(isPersian()?' نتیجه':hits.length===1?' match':' matches'):tr('No matches in the full library');
  lookupList.innerHTML=suggestions.map((r,i)=>
   '<div role="option" id="stockOption'+i+'" data-i="'+i+'"><b>'+esc(r.t)+'</b><span>'+esc(r.n)+'</span><small>'+esc(r.ex)+'</small></div>').join('');
  $('lookupMenu').hidden=false;
@@ -315,7 +349,7 @@ document.addEventListener('keydown',e=>{
  if(['m','w','d'].includes(k))step(k.toUpperCase());
 });
 
-// App version checks are independent of financial data and never install software.
+// App version checks are independent of financial data updates.
 const versionDialog=$('appUpdates');
 let appUpdateState,updateTimer;
 function appUpdateAction(action){send('appUpdates',{action})}
@@ -329,23 +363,25 @@ function displayUpdates(state){
   updateTimer=setInterval(checkAutomatically,3600000);
  }
  const {current,latest,available,notify,checking,failed}=state;
- $('installedVersion').textContent='Installed version · '+current;
+ const announcement=isPersian()?'نسخهٔ '+latest+' استاک‌لنز در دسترس است':'StockLens '+latest+' is available';
+ $('installedVersion').textContent=tr('Installed version')+' · '+current;
  $('autoUpdates').checked=state.automatic;
  $('updateSaveError').hidden=!state.saveError;
  $('checkAgain').disabled=checking;
- $('checkAgain').textContent=checking?'Checking…':failed?'Try again':'Check again';
+ $('checkAgain').textContent=tr(checking?'Checking…':failed?'Try again':'Check again');
  $('releaseLink').hidden=checking||!available;
  $('checkAgain').classList.toggle('primary',$('releaseLink').hidden);
- $('releaseStatus').textContent=checking?'Checking GitHub…':failed?'Couldn’t check for updates':
-  available?'StockLens '+latest+' is available':'StockLens is up to date';
- $('releaseHelp').textContent=checking?'Looking for the latest public release of StockLens.':
-  failed?'Check your internet connection or try again later.'+(available?' The last check found version '+latest+'.':''):
-  available?'Choose the installer for your computer on GitHub. Close StockLens before installing. Your data and watchlist stay on this device.':
-  'Use Update data to refresh prices and financial reports separately.';
+ $('releaseStatus').textContent=tr(checking?'Checking GitHub…':failed?'Couldn’t check for updates':
+  available?announcement:'StockLens is up to date');
+ $('releaseHelp').textContent=checking?tr('Looking for the latest public release of StockLens.'):
+  failed?tr('Check your internet connection or try again later.')+(available?(isPersian()?' در بررسی قبلی نسخهٔ '+latest+' پیدا شد.':' The last check found version '+latest+'.'):''):
+  tr(available?'Choose the installer for your computer on GitHub. Close StockLens before installing. Your data and watchlist stay on this device.':
+  'Use Update data to refresh prices and financial reports separately.');
  $('checkUpdates').classList.toggle('hasUpdate',notify);
- $('checkUpdates').title=notify?'StockLens '+latest+' is available':'Check for a new version of StockLens';
- $('newVersion').textContent=available?'StockLens '+latest+' is available':'';
+ $('checkUpdates').title=notify?announcement:tr('Check for a new version of StockLens');
+ $('newVersion').textContent=available?announcement:'';
  $('updateNotice').hidden=!notify||versionDialog.open;
+ window.dispatchEvent(new CustomEvent('app-release',{detail:state}));
 }
 function checkApp(){
  versionDialog.showModal();
@@ -360,15 +396,30 @@ $('autoUpdates').onchange=e=>appUpdateAction(e.target.checked?'enable':'disable'
 $('dismissUpdate').onclick=()=>appUpdateAction('dismiss');
 $('showUpdate').onclick=()=>{versionDialog.showModal();$('updateNotice').hidden=true};
 
+// Refresh the interface without a reload, a new price request or a change to chart zoom.
+window.addEventListener('stocklens-language',()=>{
+ localiseForm();
+ if(appUpdateState)displayUpdates(appUpdateState);
+ if(!db)return;
+ renderDirectory();renderCount();renderPosition(idx);renderList();
+ applyTheme();viewHeaders();
+ if(active){
+  renderCompany(active);renderHistory();
+  if(!bars.length)$('notice').textContent=allBars.length?tr('No valid candles available'):tr('Loading')+' '+ticker+'…';
+ }else $('notice').textContent=tr('No matching companies. Adjust the filters to see a chart.');
+ if(!$('lookupMenu').hidden)searchLibrary();
+ if(document.querySelector('main.full'))$('expand').title=tr('Restore screener (E)');
+});
 window.deliver=(event,value)=>{
+ if(event==='language'){setLanguage(value);return}
  if(event==='appUpdates'){displayUpdates(value);return}
  if(event==='welcome'){showWelcome(value);return}
  if(event==='init'||event==='updated'){
   finishSetup();$('update').disabled=false;init(value);
-  if(event==='updated')toast('Library ready · '+fmt(value.rows.length,0)+' tickers · Prices through '+date(value.through),6000);
+  if(event==='updated')toast((isPersian()?'داده‌ها آماده‌اند · '+fmt(value.rows.length,0)+' نماد · قیمت‌ها تا ':'Library ready · '+fmt(value.rows.length,0)+' tickers · Prices through ')+date(value.through),6000);
  }
  if(event==='financials')showAccounts(value);
  if(event==='bars'&&value.id===serial)receiveBars(value);
  if(['failed','progress','cancelled'].includes(event))downloadStatus(event,value);
- if(event==='message')toast(value,6500);
+ if(event==='message')toast(dataMessage(value),6500);
 };

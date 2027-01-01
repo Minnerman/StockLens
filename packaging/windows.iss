@@ -33,3 +33,10 @@ Name: "{userdesktop}\StockLens"; Filename: "{app}\StockLens.exe"; WorkingDir: "{
 
 [Run]
 Filename: "{app}\StockLens.exe"; Description: "Open StockLens"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\StockLens.exe"; Parameters: "--after-update"; Flags: nowait skipifnotsilent; Check: IsStockLensUpdate
+
+[Code]
+function IsStockLensUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:STOCKLENSUPDATE|0}') = '1';
+end;

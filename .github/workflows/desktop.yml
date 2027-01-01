@@ -74,6 +74,34 @@ jobs:
       - name: Verify the Mac disk image
         if: runner.os == 'macOS'
         run: hdiutil verify release/*.dmg
+      - name: Stage a Mac app update in a temporary Applications folder
+        if: runner.os == 'macOS'
+        run: python tests/check_portable.py release
+      - name: Stage and start a Linux portable update
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tests/check_portable.py release
+      - name: Verify the Windows installer can update and relaunch
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 6
+        run: |
+          $setup = (Get-Item .\release\*.exe).FullName
+          $target = Join-Path $env:RUNNER_TEMP "StockLens update test"
+          $env:STOCKLENS_HOME = Join-Path $env:RUNNER_TEMP "StockLens test data"
+          New-Item -ItemType Directory $env:STOCKLENS_HOME | Out-Null
+          Set-Content (Join-Path $env:STOCKLENS_HOME 'app-updates.json') '{"automatic":false}'
+          foreach ($mode in @('/STOCKLENSUPDATE=0', '/STOCKLENSUPDATE=1')) {
+            $process = Start-Process -FilePath $setup -ArgumentList "/SP- /SILENT /NORESTART /DIR=`"$target`" $mode" -PassThru
+            if (-not $process.WaitForExit(120000) -or $process.ExitCode -ne 0) { throw "Installer failed" }
+          }
+          $app = Join-Path $target "StockLens.exe"
+          for ($i=0; $i -lt 40; $i++) {
+            $window = Get-Process -Name StockLens -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app -and $_.MainWindowTitle -eq "StockLens" }
+            if ($window) { break }
+            Start-Sleep -Seconds 1
+          }
+          if (-not $window) { throw "Updated window did not open" }
+          $window.CloseMainWindow() | Out-Null
       - uses: actions/upload-artifact@v6
         with:
           name: StockLens-${{ matrix.platform }}

@@ -338,3 +338,10 @@ header{position:relative;z-index:5;white-space:nowrap}
  #info i,#checkUpdates svg{display:none}
  #info,#checkUpdates,#update{font-size:12px}
 }
+
+#appUpdates .actions{flex-wrap:wrap;gap:7px}
+#appUpdates .actions #releaseLink{font-weight:500;color:var(--muted);background:transparent;padding-inline:4px}
+#installProgress{width:100%;height:8px;accent-color:var(--accent);margin:2px 0 7px}
+#noticeInstall{margin:10px 12px 0 0;font-size:13px;background:var(--accent);color:var(--contrast);padding:6px 12px}
+[dir=rtl] #noticeInstall{margin:10px 0 0 12px}
+#noticeInstall:not([hidden])+#showUpdate{display:inline-block}

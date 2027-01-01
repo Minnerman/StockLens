@@ -20,12 +20,38 @@ function coverGraphic(){
  <circle cx="520" cy="38" r="18" fill="#52e0bd" opacity=".12"/><circle cx="520" cy="38" r="5" fill="#a1ffe4"/>
  </svg>`;
 }
+addTranslations({
+ 'US EQUITIES':'سهام آمریکا','GETTING STARTED':'شروع کار','Explore companies':'عملکرد شرکت‌ها را','across':'در طول','decades.':'دهه‌ها ببینید.',
+ 'Set up your library':'راه‌اندازی مجموعهٔ داده‌ها','Repair your library':'ترمیم مجموعهٔ داده‌ها',
+ 'Your local library could not be opened. Download a verified copy to get back to your charts.':'داده‌های ذخیره‌شده باز نشدند. برای بازگشت به نمودارها، نسخه‌ای تأییدشده دریافت کنید.',
+ 'Screen US-listed stocks and compare price, earnings and valuation history, even when you’re offline.':'سهام بازار آمریکا را غربال کنید و سابقهٔ قیمت، سود و ارزش‌گذاری را حتی بدون اینترنت مقایسه کنید.',
+ 'About 700 MB to download':'حدود ۷۰۰ مگابایت برای دانلود','Allow 3 GB of free space for setup and updates.':'برای راه‌اندازی و به‌روزرسانی ۳ گیگابایت فضای خالی نیاز است.',
+ 'Private by design':'حفظ حریم خصوصی','Watchlists and settings stay on this device.':'دیده‌بان و تنظیمات شما در همین دستگاه ذخیره می‌شوند.',
+ 'Download financial data':'دریافت داده‌های مالی','Retry download':'تلاش دوباره برای دریافت داده‌ها',
+ 'Downloaded directly from':'داده‌ها مستقیماً از','on Hugging Face and':'در Hugging Face و',
+ 'for personal research. Provider terms apply.':'برای پژوهش شخصی دریافت می‌شوند. شرایط استفادهٔ این منابع را رعایت کنید.',
+ 'Current file':'فایل جاری','Stopping after the current step…':'توقف پس از پایان مرحلهٔ جاری…'
+});
 const downloadIcon='<svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>';
 const statusCard=document.createElement('div');
 statusCard.id='syncStatus';statusCard.hidden=true;
 statusCard.innerHTML='<div class="syncLine"><span id="syncText" role="status"></span><button id="stopSync">Cancel</button></div><progress id="fileProgress" max="100" aria-label="Current file"></progress>';
 document.body.append(statusCard);
-$('stopSync').onclick=()=>{send('cancel');$('stopSync').disabled=true;$('syncText').textContent='Stopping after the current step…'};
+let setupLabels,progressText='';
+const syncLabels=bindTranslations(statusCard);
+function translateSetup(){
+ setupLabels?.();syncLabels();
+ if(!statusCard.hidden)$('syncText').textContent=dataMessage(progressText);
+ if($('setupResult')&&!$('setupResult').hidden){
+  $('getData').innerHTML=downloadIcon+' '+tr('Retry download');
+  $('setupResult').textContent=dataMessage(progressText);
+ }
+}
+window.addEventListener('stocklens-language',translateSetup);
+$('stopSync').onclick=()=>{
+ send('cancel');$('stopSync').disabled=true;
+ progressText='Stopping after the current step…';$('syncText').textContent=tr(progressText);
+};
 function showWelcome({version,repair}){
  const card=document.createElement('section');card.id='setup';
  card.innerHTML=`<div class="welcomeFrame">
@@ -36,7 +62,7 @@ function showWelcome({version,repair}){
    <div class="artFooter"><span>US EQUITIES</span><button id="setupCheckUpdates">Check for Updates</button><span>STOCKLENS &nbsp; ${esc(version)}</span></div>
   </div>
   <div class="setupContent">
-   <div class="introKicker">GETTING STARTED</div>
+   <div class="setupHeading"><div class="introKicker">GETTING STARTED</div><button id="setupLanguage" type="button" data-language aria-label="Switch to Persian" title="Switch to Persian">فارسی</button></div>
    <h1>${repair?'Repair your library':'Set up your library'}</h1>
    <p id="welcomeBody">${repair?'Your local library could not be opened. Download a verified copy to get back to your charts.':'Screen US-listed stocks and compare price, earnings and valuation history, even when you’re offline.'}</p>
    <div class="welcomeItem">
@@ -50,7 +76,9 @@ function showWelcome({version,repair}){
   </div>
  </div>`;
  document.body.append(card);
+ setupLabels=bindTranslations(card);
  $('syncSlot').append(statusCard);
+ translateSetup();
  $('setupCheckUpdates').onclick=checkApp;
  $('getData').onclick=()=>{downloadStatus('progress','Checking data sources…');send('refresh')};
  card.querySelectorAll('[data-provider]').forEach(b=>b.onclick=()=>send('link',{kind:b.dataset.provider}));
@@ -59,10 +87,12 @@ function showWelcome({version,repair}){
 }
 function finishSetup(){
  statusCard.hidden=true;document.body.append(statusCard);
+ setupLabels=null;
  $('setup')?.remove();document.body.classList.remove('booting');
 }
 function downloadStatus(event,value){
  const activeSync=event==='progress';
+ if(!activeSync||!$('stopSync').disabled)progressText=value;
  if(statusCard.hidden)$('stopSync').disabled=false;
  statusCard.hidden=!activeSync;
  $('update').disabled=activeSync;
@@ -70,16 +100,16 @@ function downloadStatus(event,value){
   $('getData').hidden=activeSync;
   $('setupResult').hidden=activeSync;
   if(!activeSync){
-   $('getData').innerHTML=downloadIcon+' Retry download';
-   $('setupResult').textContent=value;
+   $('getData').innerHTML=downloadIcon+' '+tr('Retry download');
+   $('setupResult').textContent=dataMessage(value);
    $('setupResult').className=event==='failed'?'failure':'';
   }
- }else if(!activeSync)toast(value,8000);
+ }else if(!activeSync)toast(dataMessage(value),8000);
  if(activeSync&&!$('stopSync').disabled){
   const m=value.match(/([\d.]+) \/ ([\d.]+) MB/);
   if(m&&+m[2])$('fileProgress').value=100*m[1]/m[2];
   else $('fileProgress').removeAttribute('value');
-  $('syncText').textContent=value.replace(/^\[(\d+)\/(\d+)\] /,'$1 of $2 · ');
+  $('syncText').textContent=dataMessage(value);
   $('stopSync').hidden=value.startsWith('Saving');
  }
 }

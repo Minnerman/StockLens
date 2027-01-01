@@ -2,9 +2,33 @@
 const canvas=$('chart'),peCanvas=$('pechart'),epsCanvas=$('epschart');
 const chartPanels=[canvas,peCanvas,epsCanvas].filter(Boolean);
 let start=0,end=0,hover=null,drag=null,frame=0,box={w:1,h:1};
-const dayFmt=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-const monthFmt=new Intl.DateTimeFormat('en-GB',{month:'short',year:'numeric',timeZone:'UTC'});
-const shortFmt=new Intl.DateTimeFormat('en-GB',{month:'short',year:'2-digit',timeZone:'UTC'});
+window.addTranslations({
+ 'Est. USD':'دلار برآوردی','Vol':'حجم','Volume':'حجم','US volume':'حجم آمریکا',
+ 'Reconstructed USD prices':'قیمت‌های بازسازی‌شده به دلار',
+ 'Number of visible bars':'تعداد شمع‌های قابل مشاهده',
+ 'Trailing loss':'زیان ۱۲ماهه','Zero EPS':'سود هر سهم صفر','EPS unavailable':'سود هر سهم در دسترس نیست',
+ 'Loss · N/M':'زیان · بدون P/E','Zero EPS · N/M':'سود صفر · بدون P/E','No EPS':'سود نامشخص',
+ 'P/E not meaningful during a loss':'در دورهٔ زیان، نسبت P/E معنا ندارد',
+ 'P/E undefined at zero earnings':'در سود صفر، نسبت P/E تعریف نمی‌شود',
+ 'No usable earnings in this range':'در این بازه اطلاعات سود قابل استفاده نیست',
+ 'No positive P/E in this range':'در این بازه P/E مثبت وجود ندارد',
+ 'Log scale':'لگاریتمی',
+ 'Gaps indicate unavailable or non-positive earnings. The 10-year references stay fixed when zooming or selecting US only.':'فاصله‌های نمودار مربوط به سود نامشخص، سود صفر یا زیان هستند. با بزرگ‌نمایی یا انتخاب بازار آمریکا، میانگین و میانهٔ ده‌ساله تغییر نمی‌کنند.',
+ 'Earnings':'سود','Annual EPS':'سود هر سهم سالانه','Trailing EPS':'سود هر سهم ۱۲ماهه',
+ 'No usable earnings':'اطلاعات سود در دسترس نیست','Through':'تا','First used':'اولین استفاده',
+ 'bar':'شمع','bars':'شمع','range':'در بازه'
+});
+
+// Keep the same Gregorian reporting periods and Latin digits in both languages.
+function chartDateFormat(options){
+ const en=new Intl.DateTimeFormat('en-GB',{...options,timeZone:'UTC'});
+ const fa=new Intl.DateTimeFormat('fa-IR-u-ca-gregory-nu-latn',{...options,timeZone:'UTC'});
+ return {format:value=>(isPersian()?fa:en).format(value)};
+}
+const dayFmt=chartDateFormat({day:'numeric',month:'short',year:'numeric'});
+const monthFmt=chartDateFormat({month:'short',year:'numeric'});
+const shortFmt=chartDateFormat({month:'short',year:'2-digit'});
+const tickDayFmt=chartDateFormat({day:'numeric',month:'short'});
 const darkChart={rise:'#3dd9ac',fall:'#ff7587',muted:'#97a9bf',grid:'#1f2d40',axis:'#304258',cross:'#97a9bf',pe:'#80b6ff',mean:'#ffc86c',median:'#ce9bff',ink:'#091421',paper:'#edf4ff',missing:'#a5b9cf',zero:'#ffc86c',loss:'#ff94a1'};
 const lightChart={rise:'#059570',fall:'#d8495f',muted:'#52687e',grid:'#e9eff5',axis:'#d0dce7',cross:'#52687e',pe:'#2762be',mean:'#a66400',median:'#8640c8',ink:'#fff',paper:'#15273a',missing:'#617790',zero:'#ae720c',loss:'#be394d'};
 
@@ -20,7 +44,7 @@ function clearCharts(){
  $('peCursor').textContent=$('peSummary').textContent='';
  $('peCursor').title='';
  $('peNotice').hidden=true;
- $('epsTitle').textContent='Trailing EPS';
+ $('epsTitle').textContent=tr('Trailing EPS');
  for(const id of ['epsValue','epsDetail','epsProfit','epsLoss','epsZero','epsMissing'])$(id).textContent='';
  $('epsDetail').title='';
  $('epsNotice').hidden=true;
@@ -54,8 +78,9 @@ function paint(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render()})}
 function showBar(i){
  const b=bars[i],col=tone(b[4]-b[1]);
  $('period').textContent=(interval==='M'?monthFmt:dayFmt).format(new Date(b[0]+'T12:00Z'));
- $('ohlc').innerHTML=['O','H','L','C'].map((l,j)=>'<span>'+l+' <b class="'+col+'">'+price(b[j+1])+'</b></span>').join('')+
-  (b[13]?'<span class="reconstructed">Est. USD</span>':'<span>Vol <b class="'+col+'">'+short(b[5])+'</b></span>');
+ const labels=isPersian()?['آغاز','بیشینه','کمینه','پایان']:['O','H','L','C'];
+ $('ohlc').innerHTML=labels.map((l,j)=>'<span>'+l+' <b dir="ltr" class="'+col+'">'+price(b[j+1])+'</b></span>').join('')+
+  (b[13]?'<span class="reconstructed">'+tr('Est. USD')+'</span>':'<span>'+tr('Vol')+' <b dir="ltr" class="'+col+'">'+short(b[5])+'</b></span>');
 }
 function chartSurface(c,palette){
  const w=c.clientWidth,h=c.clientHeight,scale=window.devicePixelRatio||1,ctx=c.getContext('2d');
@@ -68,6 +93,7 @@ function chartSurface(c,palette){
  };
  const write=(text,x,y,color=palette.muted,align='left',bold=false)=>{
   ctx.textBaseline='middle';ctx.textAlign=align;ctx.font=(bold?'650 ':'')+(w<820?'11':'12')+'px system-ui,sans-serif';
+  ctx.direction=isPersian()&&/[\u0600-\u06ff]/.test(text)?'rtl':'ltr';
   ctx.fillStyle=color;ctx.fillText(text,x,y);
  };
  const tag=(text,ty,color,ink=palette.ink)=>{
@@ -87,7 +113,7 @@ function timeTicks(v){
   const show=annual?(year!==Number(prevDate.slice(0,4))&&(yearGap<=1||year%yearGap===0)):(days>120?prevDate.slice(0,7)!==stamp.slice(0,7):true);
   prevDate=stamp;
   if(!show||px-lastX<(annual?50:68)||px<23||px>box.right-23)continue;
-  const text=annual?String(year):days>120?shortFmt.format(new Date(stamp+'T12:00Z')):dayFmt.format(new Date(stamp+'T12:00Z')).slice(0,-5);
+  const text=annual?String(year):days>120?shortFmt.format(new Date(stamp+'T12:00Z')):tickDayFmt.format(new Date(stamp+'T12:00Z'));
   ticks.push([Math.round(px)+.5,text]);lastX=px;
  }
  return ticks;
@@ -147,11 +173,11 @@ function pricePlot(s,v,p,min,max,vmax){
  const room=base-divider;
  if(box.homeCount){
   const width=box.homeCount*dx;
-  const label=width>300?home.symbol+' · Reconstructed USD prices':'Est. USD';
+  const label=width>300?home.symbol+' · '+tr('Reconstructed USD prices'):tr('Est. USD');
   if(width>ctx.measureText(label).width+20)write(label,left+width/2,divider+room/2,p.pe,'center',true);
  }
  if(box.homeCount<v.length){
-  if(room>=34)write(box.homeCount?'US volume':'Volume',w-4,divider+10,p.muted,'right');
+  if(room>=34)write(tr(box.homeCount?'US volume':'Volume'),w-4,divider+10,p.muted,'right');
   write(short(vmax),w-4,divider+(room>=34?room-9:room/2),p.muted,'right');
  }
  const candle=Math.max(.7,Math.min(23,Math.floor(dx*.73)));
@@ -202,7 +228,7 @@ function earningsBands(v){
  for(const state of Object.keys(counts)){
   $('eps'+state[0].toUpperCase()+state.slice(1)).textContent=fmt(counts[state],0);
  }
- $('epsKey').title='Number of visible bars'+(box.homeCount?' · '+fmt(box.homeCount,0)+' from the home market':'');
+ $('epsKey').title=tr('Number of visible bars')+(box.homeCount?' · '+fmt(box.homeCount,0)+(isPersian()?' شمع از بازار مبدأ':' from the home market'):'');
  return gaps;
 }
 function shadeBands(s,p,top,base,earnings){
@@ -222,7 +248,7 @@ function labelBands(s,p,top,base,lines){
  }
  if(room<19)return;
  for(const {state,left,width} of box.gaps){
-  const text={loss:'Trailing loss',zero:'Zero EPS',missing:'EPS unavailable'}[state];
+  const text=tr({loss:'Trailing loss',zero:'Zero EPS',missing:'EPS unavailable'}[state]);
   if(width>s.ctx.measureText(text).width+12)s.write(text,left+width/2,mid,p[state],'center',true);
  }
 }
@@ -238,16 +264,16 @@ function pePlot(s,v,p){
  const cursor=$('peCursor'),summary=$('peSummary'),notice=$('peNotice');
  const selected=point>=0?v[point]:null;
  const reading=selected&&({loss:'Loss · N/M',zero:'Zero EPS · N/M',missing:'No EPS'})[earningsState(selected)];
- cursor.textContent=selected?date(selected[6])+'  ·  '+(reading||(selected[13]?'≈ ':'')+peText(selected[7])):'';
+ cursor.textContent=selected?date(selected[6])+'  ·  '+(reading?tr(reading):financeNumber((selected[13]?'≈ ':'')+peText(selected[7]))):'';
  cursor.dataset.state=selected?earningsState(selected):'';
- cursor.title=selected?.[8]?(selected[12]||'Earnings')+' through '+date(selected[8]):'';
+ cursor.title=selected?.[8]?tr(selected[12]||'Earnings')+(isPersian()?' تا ':' through ')+date(selected[8]):'';
  notice.hidden=!!valid;
  if(!w||bottom<=top)return;
  shadeBands(s,p,top,base,false);
  if(!valid){
   timeAxis(s,base,top,p,false);
   const only=box.gaps.length===1?box.gaps[0].state:null;
-  notice.textContent=({loss:'P/E not meaningful during a loss',zero:'P/E undefined at zero earnings',missing:'No usable earnings in this range'})[only]||'No positive P/E in this range';
+  notice.textContent=tr(({loss:'P/E not meaningful during a loss',zero:'P/E undefined at zero earnings',missing:'No usable earnings in this range'})[only]||'No positive P/E in this range');
   notice.dataset.state=only||'';
   if(selected)drawCursor(s,base,top,p,selected,false);
   summary.textContent='';
@@ -258,10 +284,10 @@ function pePlot(s,v,p){
  // automatically using a labelled logarithmic scale for very wide ranges.
  const log=max/min>=12;
  const flags=[];
- if(log)flags.push('Log scale');
- if(box.homeCount||valid<v.length)flags.push(fmt(valid,0)+' of '+fmt(v.length,0)+(v.length===1?' bar':' bars'));
+ if(log)flags.push(tr('Log scale'));
+ if(box.homeCount||valid<v.length)flags.push(fmt(valid,0)+(isPersian()?' از ':' of ')+fmt(v.length,0)+' '+tr(v.length===1?'bar':'bars'));
  summary.textContent=flags.join(' · ');
- summary.title='Gaps indicate unavailable or non-positive earnings. The 10-year references stay fixed when zooming or selecting US only.';
+ summary.title=tr('Gaps indicate unavailable or non-positive earnings. The 10-year references stay fixed when zooming or selecting US only.');
  const scale=z=>log?Math.log(z):z;
  const span=scale(max)-scale(min)||min*.2;
  const low=log?scale(min)-span*.06:Math.max(0,min-span*.09),high=scale(max)+span*.09;
@@ -328,16 +354,16 @@ function earningsAmount(n,compact=false){
 function earningsReadout(bar){
  const state=earningsState(bar);
  const value=$('epsValue'),detail=$('epsDetail');
- $('epsTitle').textContent=/annual/i.test(bar[12])?'Annual EPS':'Trailing EPS';
+ $('epsTitle').textContent=tr(/annual/i.test(bar[12])?'Annual EPS':'Trailing EPS');
  value.textContent=earningsAmount(bar[9]);value.dataset.state=state;
  const parts=[];
  if(bar[13])parts.push(home.symbol);
- if(state==='missing')parts.push('No usable earnings');
+ if(state==='missing')parts.push(tr('No usable earnings'));
  else{
-  if(bar[13]&&bar[12])parts.push(bar[12]);
-  if(bar[8])parts.push('Through '+date(bar[8]));
-  if(bar[10])parts.push('First used '+date(bar[10])+(bar[11]?' ('+bar[11]+')':''));
-  if(!bar[13]&&bar[12])parts.push(bar[12]);
+  if(bar[13]&&bar[12])parts.push(tr(bar[12]));
+  if(bar[8])parts.push(tr('Through')+' '+date(bar[8]));
+  if(bar[10])parts.push(tr('First used')+' '+date(bar[10])+(bar[11]?' ('+tr(bar[11])+')':''));
+  if(!bar[13]&&bar[12])parts.push(tr(bar[12]));
  }
  detail.textContent=parts.join(' · ');
  detail.title=detail.textContent;
@@ -356,7 +382,7 @@ function earningsPlot(s,v,p){
  shadeBands(s,p,top,base,true);
  timeAxis(s,base,top,p);
  $('epsNotice').hidden=valid;
- if(!valid)$('epsNotice').textContent='EPS unavailable';
+ if(!valid)$('epsNotice').textContent=tr('EPS unavailable');
  if(valid){
   // Always keep zero on the linear scale, including all-loss windows.
   const extremes=[lo,hi],span=hi-lo||1;
@@ -411,9 +437,9 @@ function render(){
  // The first US candle never inherits the prior foreign close as its baseline.
  const prior=bars[start-1],base=prior&&!!prior[13]===!!first[13]?prior[4]:first[1];
  const gain=(b[4]/base-1)*100;
- setText('ret',(box.homeCount?'≈ ':'')+sign(gain)+' range',tone(gain));
- $('ret').title=box.homeCount?'Estimated price change includes '+fmt(box.homeCount,0)+' reconstructed bars. Local prices can differ from US prices.':'';
- $('dates').textContent=date(first[0],interval==='M')+' – '+date(b[6])+'  ·  '+fmt(count,0)+' bars';
+ setText('ret',financeNumber((box.homeCount?'≈ ':'')+sign(gain))+' '+tr('range'),tone(gain));
+ $('ret').title=box.homeCount?(isPersian()?'تغییر برآوردی قیمت شامل '+fmt(box.homeCount,0)+' شمع بازسازی‌شده است. قیمت‌های بازار مبدأ ممکن است با بازار آمریکا متفاوت باشند.':'Estimated price change includes '+fmt(box.homeCount,0)+' reconstructed bars. Local prices can differ from US prices.') :'';
+ $('dates').textContent=date(first[0],interval==='M')+(isPersian()?' تا ':' – ')+date(b[6])+'  ·  '+fmt(count,0)+' '+tr('bars');
  $('jump').hidden=end===bars.length;
 }
 for(const c of chartPanels){

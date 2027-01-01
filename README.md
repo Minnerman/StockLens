@@ -1,8 +1,16 @@
-# StockLens
+# StockLens · US stock screener
+
+[**فارسی — معرفی، دانلود و راهنمای نصب**](README.fa.md)
 
 **[Free desktop downloads](#install)** &nbsp; · &nbsp; [All releases](https://github.com/Minnerman/StockLens/releases) &nbsp; · &nbsp; [Getting started](#get-started)
 
-A desktop stock screener for exploring US-listed companies. Browse long-term candlesticks, compare earnings and valuation, and save a personal watchlist. Your computer builds and stores the library. No StockLens account or hosted database is required.
+StockLens is a free, open-source desktop stock screener for fundamental analysis of US-listed companies on Windows, macOS and Linux. Compare historical P/E with its ten-year average and median, track earnings per share (EPS) and free cash flow yield, and explore up to 20 years of monthly, weekly or daily candlestick charts where data is available. Save a watchlist and browse your library offline. No subscription or StockLens account is required.
+
+<div dir="rtl" lang="fa">
+
+استاک‌لنز یک نرم‌افزار رایگان و متن‌باز برای غربالگری سهام بازار آمریکا و تحلیل بنیادی شرکت‌هاست. با رابط فارسی می‌توانید نمودار قیمت، سود هر سهم، نسبت قیمت به سود و صورت‌های مالی را بررسی کنید و پس از دریافت داده‌ها، بدون اینترنت به بررسی سهام ادامه دهید.
+
+</div>
 
 ![StockLens desktop dashboard with illustrative companies](docs/dashboard.png)
 
@@ -10,25 +18,30 @@ A desktop stock screener for exploring US-listed companies. Browse long-term can
 
 ## Install
 
-Choose your free **StockLens 0.1.3** installer below. Python and the desktop runtime are included. You can also [browse release files](https://github.com/Minnerman/StockLens/releases/latest).
+Choose your free **StockLens 0.2.0** installer below. Python and the desktop runtime are included. You can also [browse release files](https://github.com/Minnerman/StockLens/releases/latest).
 
 | Computer | Download | Install |
 | --- | --- | --- |
-| Windows 11, x64 | [Windows setup (.exe)](https://github.com/Minnerman/StockLens/releases/download/v0.1.3/StockLens-0.1.3-windows-x64.exe) | Run Setup and open StockLens from Start. The desktop shortcut is optional. |
-| Mac, Apple silicon | [Mac Apple silicon (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.1.3/StockLens-0.1.3-macos-arm64.dmg) | Open the disk image and drag StockLens into Applications. |
-| Mac, Intel | [Mac Intel (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.1.3/StockLens-0.1.3-macos-x64.dmg) | Use the Intel disk image and drag StockLens into Applications. |
-| Linux Mint 22 or Ubuntu 24.04, x64 | [Mint / Ubuntu (.deb)](https://github.com/Minnerman/StockLens/releases/download/v0.1.3/StockLens-0.1.3-linux-x64.deb) | Open the package with the software installer, select Install and launch StockLens from the menu. |
-| Other compatible Linux desktops, x64 | [Linux archive (.tar.gz)](https://github.com/Minnerman/StockLens/releases/download/v0.1.3/StockLens-0.1.3-linux-x64.tar.gz) | Extract the entire folder and run the StockLens executable. Requires a compatible desktop and system libraries, including glibc 2.39 or newer. |
+| Windows 11, x64 | [Windows setup (.exe)](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-windows-x64.exe) | Run Setup and open StockLens from Start. The desktop shortcut is optional. |
+| Mac, Apple silicon | [Mac Apple silicon (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-macos-arm64.dmg) | Open the disk image and drag StockLens into Applications. |
+| Mac, Intel | [Mac Intel (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-macos-x64.dmg) | Use the Intel disk image and drag StockLens into Applications. |
+| Linux Mint 22 or Ubuntu 24.04, x64 | [Mint / Ubuntu (.deb)](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-linux-x64.deb) | Open the package with the software installer, select Install and launch StockLens from the menu. |
+| Other compatible Linux desktops, x64 | [Linux archive (.tar.gz)](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/StockLens-0.2.0-linux-x64.tar.gz) | Extract the entire folder and run the StockLens executable. Requires a compatible desktop and system libraries, including glibc 2.39 or newer. |
 
-These are preview builds. Windows and macOS packages do not have verified publisher signatures or Apple notarisation. Your system may warn or block installation. Use a trusted release and compare its file digest to [SHA256SUMS.txt](https://github.com/Minnerman/StockLens/releases/download/v0.1.3/SHA256SUMS.txt). Follow your operating system's security guidance. The source build is also available below.
+These are preview builds. Windows and macOS packages do not have verified publisher signatures or Apple notarisation. Your system may warn or block installation. Use a trusted release and compare its file digest to [SHA256SUMS.txt](https://github.com/Minnerman/StockLens/releases/download/v0.2.0/SHA256SUMS.txt). Follow your operating system's security guidance. The source build is also available below.
 
 ## Updating StockLens
 
-If you have **0.1.2 or earlier**, install the new version from the links above to receive future release notifications. Close StockLens before replacing the app. Keep your existing application data folder to reuse your library, settings and watchlist.
+If you are using **0.1.3 or earlier**, close StockLens and install 0.2.0 once from the links above. Keep your existing application data folder to reuse your library, settings and watchlist.
 
-- **Check for Updates** checks GitHub for a newer public version and shows your installed version. Click **View release on GitHub** to choose an installer. StockLens never downloads or installs the software automatically.
-- Automatic checks are on by default. While StockLens is open, it checks daily and retries if GitHub is unavailable. A new version appears in a dismissible notice. Click × to hide that version or clear **Automatically check for new versions** in the update dialog to turn off automatic checks. Manual checks still work.
+- Starting with **0.2.0**, select **Update** in a new-version notification or under **Check for Updates**. StockLens downloads the matching installer, verifies its signed checksum and starts installation. Save your work first. The app restarts after installation. Your operating system may ask for approval. If it cannot finish automatically, **Show installer** opens the folder containing the verified file.
+- Automatic checks run daily while StockLens is open. To disable them, clear **Automatically check for new versions**. Click × on a notification to dismiss that release. Nothing is installed until you choose **Update**.
+- On Mac, run StockLens from **Applications**. On Linux, the Debian package asks for administrator approval. The portable Linux edition needs a writable, standalone **StockLens** folder. Mac and portable updates keep a recovery copy next to the app in a hidden `.StockLens-backup-*` folder. After checking the new version, you can remove an unneeded backup. Source checkouts are updated manually.
 - **Update data** refreshes prices and financial reports only. Your library remains usable offline.
+
+## English and Persian
+
+Select **فارسی** on the setup screen or toolbar to use the right-to-left Persian interface. Select **English** to switch back. StockLens remembers the language on this device. Company names, ticker symbols and provider descriptions keep their original text. Dates remain Gregorian and charts run from earlier to later periods in both languages.
 
 ## Get started
 
@@ -51,7 +64,7 @@ If you have **0.1.2 or earlier**, install the new version from the links above t
 ## Data, privacy and limitations
 
 - **Personal research.** The app requests the [Defeat Beta financial database](https://huggingface.co/datasets/defeatbeta/yahoo-finance-data) from Hugging Face, including Yahoo Finance prices, profiles, statements, exchange rates and filing metadata. The dataset is marked [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/) and intended for research and education. StockLens derives weekly and monthly candles, ratios, earnings series and screen results locally. It checks each of the eleven source files against the provider's SHA-256 manifest. It also reads the [Nasdaq Trader listing file](https://www.nasdaqtrader.com/trader.aspx?id=symbollookup) over HTTPS and checks directory coverage.
-- App version checks send a request to the public GitHub releases API with the StockLens version. Your watchlist, settings and library stay on your device. The last successful check and notification preferences are saved in `app-updates.json` alongside your preferences.
+- App version checks send a request to the public GitHub releases API with the StockLens version. Choosing **Update** downloads the signed checksum list and one matching release asset from GitHub. Your watchlist, settings and library stay on your device. The last successful check and notification preferences are saved in `app-updates.json` alongside your preferences.
 - The program contains no market database, hosted proxy, analytics or shared API credentials. Data providers receive normal direct web requests. Clicking external links opens your browser, and a company link can include its ticker or SEC identifier. Provider access rules and third-party rights apply separately. Check applicable terms before commercial use or sharing any data.
 - Includes US-listed foreign companies where covered. Price history begins with the available US trading data. There is no automatic Finviz or Yahoo website collection, forward P/E feed or bundled pre-US trading history. Listings with missing, stale or incompatible share counts can be omitted. A market cap estimate is the closing price times available shares. Cross-listings, ADRs, ticker reuse, corporate actions and revisions can affect estimates. Daily volumes are summed and dividends are not reinvested.
 - The price/earnings ratio uses the close and available trailing earnings. Non-positive earnings appear on the EPS chart and leave gaps on the P/E chart. The ten-year mean and median require 120 monthly prices preceding the latest price month and at least 60 usable positive multiples. No negative or undefined multiples enter the statistics. Reporting dates can be estimated. The app does not guarantee complete point-in-time data or real-time quotes. Verify important figures against issuer filings.

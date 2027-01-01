@@ -15,8 +15,9 @@ from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from app_updates import AppUpdates
+import self_update
 
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 ROOT = Path(__file__).resolve().parent
 INDEX = QUrl.fromLocalFile(str(ROOT / "index.html"))
 LINKS = {
@@ -112,6 +113,8 @@ class Channel(QObject):
     output = Signal(str, str)
     done = Signal(str, str)
     release_result = Signal(str)
+    install_progress = Signal(str, int)
+    install_ready = Signal(object)
 
     def __init__(self, library, smoke=False):
         super().__init__()
@@ -122,11 +125,62 @@ class Channel(QObject):
         self.done.connect(self.finished)
         self.release_result.connect(self.release_checked)
         self.updates = AppUpdates(library.home, VERSION, self.release_result.emit)
+        self.package = self_update.installed_package()
+        self.install_stop = threading.Event()
+        self.install_status = ""
+        self.verified_file = None
+        self.install_progress.connect(self.set_install_status)
+        self.install_ready.connect(self.activate)
+        if self.package and not smoke:
+            self_update.cleanup(library.home, VERSION)
+
+    @property
+    def installing(self):
+        return self.install_status in ("verifying", "downloading", "installing")
+
+    def report_version(self, percent=-1):
+        self.send("appUpdates", dict(self.updates.state(), package=self.package,
+                  install=self.install_status, percent=percent))
 
     @Slot(str)
     def release_checked(self, latest):
         self.updates.finish(latest)
-        self.send("appUpdates", self.updates.state())
+        self.report_version()
+
+    @Slot(str, int)
+    def set_install_status(self, stage, percent=-1):
+        self.install_status = stage
+        self.report_version(percent)
+
+    def install_release(self, version):
+        try:
+            installer = self_update.download(self.library.home, VERSION, version, self.package,
+                                             self.install_progress.emit, self.install_stop)
+        except self_update.Stopped:
+            self.install_progress.emit("cancelled", -1)
+        except self_update.VerificationError:
+            self.install_progress.emit("unverified", -1)
+        except Exception:
+            self.install_progress.emit("failed", -1)
+        else:
+            self.verified_file = installer
+            self.install_progress.emit("installing", -1)
+            try:
+                activate = self_update.prepare(self.package, installer, self.library.home)
+            except Exception:
+                self.install_progress.emit("manual", -1)
+            else:
+                self.install_ready.emit(activate)
+
+    @Slot(object)
+    def activate(self, action):
+        try:
+            action()
+        except Exception:
+            self.set_install_status("manual")
+        else:
+            self.install_status = ""
+            QApplication.exit(0)
 
     def send(self, event, payload):
         self.output.emit(event, json.dumps(payload, allow_nan=False, separators=(",", ":")))
@@ -140,15 +194,40 @@ class Channel(QObject):
             msg = json.loads(raw)
             cmd, ticker = msg["cmd"], msg.get("t")
             if cmd == "ready":
+                try:
+                    language = lib.market.read(lib.home / "language.json")
+                except (OSError, ValueError):
+                    language = "en"
+                self.send("language", "fa" if language == "fa" else "en")
                 if lib.snapshot:
                     self.send("init", dict(lib.snapshot, pref=lib.preference()))
                 else:
                     self.send("welcome", {"repair": lib.opening_error, "version": VERSION})
                 if not self.smoke:
-                    self.send("appUpdates", self.updates.state())
-            elif cmd == "appUpdates" and not self.smoke:
+                    self.report_version()
+            elif cmd == "language" and msg.get("language") in ("en", "fa"):
+                lib.market.write(lib.home / "language.json", msg["language"])
+            elif cmd == "appUpdates" and not self.smoke and not self.installing:
+                if msg.get("action") == "check":
+                    self.install_status = ""
                 self.updates.handle(msg.get("action"))
-                self.send("appUpdates", self.updates.state())
+                self.report_version()
+            elif cmd == "installRelease" and self.package and not self.smoke and not self.installing:
+                if self.busy:
+                    self.set_install_status("busy")
+                elif (self.updates.available() and not self.updates.checking
+                      and msg.get("version") == self.updates.latest):
+                    self.verified_file = None
+                    self.install_stop.clear()
+                    self.set_install_status("verifying")
+                    threading.Thread(target=self.install_release, args=(self.updates.latest,),
+                                     daemon=True).start()
+                else:
+                    self.set_install_status("unverified")
+            elif cmd == "stopInstall" and self.install_status in ("verifying", "downloading"):
+                self.install_stop.set()
+            elif cmd == "showInstaller" and self.install_status == "manual" and self.verified_file:
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.verified_file.parent)))
             elif cmd == "visible" and self.smoke:
                 QApplication.exit(0)
             elif cmd == "chart" and ticker in lib.symbols and msg["step"] in ("D", "W", "M"):
@@ -170,7 +249,7 @@ class Channel(QObject):
                     url = "https://www.sec.gov/edgar/browse/?CIK=" + str(int(msg["cik"]))
                 if url:
                     QDesktopServices.openUrl(QUrl(url))
-            elif cmd == "refresh" and not self.busy and not self.smoke:
+            elif cmd == "refresh" and not self.busy and not self.smoke and not self.installing:
                 self.busy = True
                 self.stop.clear()
                 threading.Thread(target=self.refresh, daemon=True).start()
@@ -237,7 +316,9 @@ class Window(QMainWindow):
         self.view.load(INDEX)
 
     def closeEvent(self, event):
-        if self.bridge.busy:
+        if self.bridge.installing:
+            event.ignore()
+        elif self.bridge.busy:
             event.ignore()
             self.bridge.send("message", "A data update is running. Stop it or wait for it to finish.")
         else:
@@ -261,7 +342,7 @@ def main():
         home.mkdir(parents=True, exist_ok=True)
         instance = QLockFile(str(home / "stocklens.lock"))
         instance.setStaleLockTime(0)
-        if not instance.tryLock(100):
+        if not instance.tryLock(15000 if "--after-update" in sys.argv else 100):
             raise RuntimeError("Close any other StockLens window and check write access to your data folder.")
         window = Window(Library(home), smoke)
     except Exception as exc:

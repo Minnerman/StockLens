@@ -1,7 +1,7 @@
 <!doctype html><html lang="en" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>StockLens</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' qrc:;">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="welcome.css"></head>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="welcome.css"><link rel="stylesheet" href="i18n.css"></head>
 <body class="booting">
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0"><defs>
 <symbol id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
@@ -29,6 +29,7 @@
  </div>
 </div><div class="spacer"></div>
 <button id="info" title="Sources and coverage"><i></i><span id="asof">Loading local prices…</span><svg class="icon info" aria-hidden="true"><use href="#ico-info"/></svg></button>
+<button type="button" id="language" data-language aria-label="Switch to Persian" title="Switch to Persian"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M2.5 12h19"/></svg> فارسی</button>
 <button id="theme" aria-label="Switch colour theme"><span id="themeIcon"><svg class="icon sun" aria-hidden="true"><use href="#ico-sun"/></svg><svg class="icon moon" aria-hidden="true"><use href="#ico-moon"/></svg></span><span id="themeText">Light mode</span></button>
 <button id="checkUpdates" title="Check for a new version of StockLens" aria-haspopup="dialog" aria-controls="appUpdates">
  <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
@@ -134,4 +135,4 @@
 </div>
 <dialog id="confirm"><div class="dtitle"><h3>Update local data?</h3><div class="spacer"></div><button class="close" aria-label="Close"><svg class="icon xmark" aria-hidden="true"><use href="#ico-close"/></svg></button></div><p>StockLens will check the public sources for changed files. A full update can download about 700 MB. You can continue browsing while it runs.</p><div class="actions"><button class="close">Cancel</button><div class="spacer"></div><button id="download" class="primary">Update data</button></div></dialog>
 <div id="toast" role="status" hidden></div>
-<script src="app.js"></script><script src="financials.js"></script><script src="chart.js"></script><script src="qrc:///qtwebchannel/qwebchannel.js"></script><script src="welcome.js"></script></body></html>
+<script src="i18n.js"></script><script src="app.js"></script><script src="financials.js"></script><script src="chart.js"></script><script src="qrc:///qtwebchannel/qwebchannel.js"></script><script src="install.js"></script><script src="welcome.js"></script></body></html>

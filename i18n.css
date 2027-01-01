@@ -1,0 +1,82 @@
+/* The language button names the language it will switch to. */
+[data-language]{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;min-height:32px;padding:5px 7px;line-height:1.5}
+header [data-language]{color:inherit}
+#setupLanguage{color:var(--accent);border:1px solid var(--border);border-radius:7px;padding-inline:12px}
+.setupHeading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:1430px){
+ header{padding-inline:12px;gap:7px}
+ #lookupKey,#themeText{display:none}
+}
+@media(max-width:1180px){
+ header{padding-inline:10px;gap:5px}
+ #info,#theme,#checkUpdates,#update,#language{padding-inline:6px}
+ .market,#language svg{display:none}
+}
+@media(max-width:1050px){
+ #info i,#checkUpdates svg{display:none}
+ #info,#checkUpdates,#update,#language{font-size:12px}
+}
+/* Persian paragraphs and controls flow right-to-left. Keep charts, tickers and
+   signed amounts in their customary order and use the installed system fonts. */
+:lang(fa) body{font-family:Tahoma,"Segoe UI","Noto Sans Arabic","Noto Sans",Arial,sans-serif;letter-spacing:normal}
+html[dir=rtl] :is(h1,h2,h3,.artText,.introKicker,.artFooter,#setup h1){letter-spacing:normal}
+html[dir=rtl] :is(.brand,.wordmark,.quote,#ticker,#name,#bio,#statementBio,#statementTitle,#accountTable,#accountTable td,.metric strong,#peCurrent,#peAvg,#peMedian,#epsValue,canvas,#zoom,.label>div,.row>span:not(.label),#homeLabel,#lookupList,#lookupKey){direction:ltr;unicode-bidi:isolate}
+html[dir=rtl] :is(#bio,#statementBio){text-align:left}
+html[dir=rtl] :is(#query,#lookup,#omit,input[type=number]){direction:ltr;text-align:right}
+html[dir=rtl] input::placeholder{direction:rtl}
+html[dir=rtl] .market{border-left:0;border-right:1px solid var(--border,#395059);padding-left:0;padding-right:12px}
+html[dir=rtl] #info{gap:6px}
+html[dir=rtl] #lookupMenu{left:auto;right:0}
+html[dir=rtl] #context b{margin-right:0;margin-left:8px}
+html[dir=rtl] #tools{flex-wrap:wrap;row-gap:2px}
+html[dir=rtl] #tools button{padding-inline:7px}
+html[dir=rtl] #legend,html[dir=rtl] #peHeader{flex-wrap:wrap;row-gap:1px}
+html[dir=rtl] #ret{margin-left:0;margin-right:auto}
+html[dir=rtl] #epsKey span:before{margin-right:0;margin-left:4px}
+html[dir=rtl] .metric{padding-inline:7px;border-right:0;border-left:1px solid var(--line);text-align:right}
+html[dir=rtl] .metric:last-child{border-left:0}
+html[dir=rtl] .metric strong{text-align:right}
+html[dir=rtl] select{background-position:left 8px center;padding-left:24px;padding-right:7px}
+html[dir=rtl] #views button{padding-inline:3px;font-size:12px}
+html[dir=rtl] .row.selected{box-shadow:inset -3px 0 var(--accent)}
+html[dir=rtl] .label,html[dir=rtl] .head button:first-child{text-align:right}
+html[dir=rtl] .label{gap:5px}
+html[dir=rtl] .head button:not(:first-child),html[dir=rtl] .row>span:not(.label){text-align:left}
+html[dir=rtl] .bound{font-size:12px}
+html[dir=rtl] :is(.formnote,dialog p,.providerCopy,#setupResult){line-height:1.8}
+html[dir=rtl] #appUpdates #autoHelp{padding-left:0;padding-right:25px}
+html[dir=rtl] #updateNotice{right:auto;left:20px}
+html[dir=rtl] .welcomeFrame{text-align:right}
+html[dir=rtl] .welcomeCover{border-right:0;border-left:1px solid #2a4152}
+html[dir=rtl] .wordmark{align-self:flex-start}
+html[dir=rtl] .artText{line-height:1.45}
+html[dir=rtl] #welcomeArt{direction:ltr}
+html[dir=rtl] #setup h1{line-height:1.45}
+html[dir=rtl] .artFooter{font-size:12px}
+@media(max-width:1430px){
+ html[dir=rtl] #tools button{padding-inline:6px}
+ html[dir=rtl] #metrics{font-size:11px}
+ html[dir=rtl] .metric{font-size:11px;padding-inline:4px}
+}
+@media(max-width:1180px){
+ html[dir=rtl] #tools button{padding-inline:4px}
+ html[dir=rtl] .metric{font-size:10.5px;padding-inline:3px}
+ html[dir=rtl] #views button{font-size:11px}
+}
+@media(max-width:1080px){
+ html[dir=rtl] .metric{white-space:normal;display:flex;flex-direction:column;justify-content:space-between}
+}
+html[dir=rtl] body{line-height:1.4}
+html[dir=rtl] :is(button,select,input){line-height:1.45}
+html[dir=rtl] #intro{flex-shrink:0;min-height:76px}
+html[dir=rtl] .profileRow{margin-top:0}
+html[dir=rtl] :is(h1,h2,.quote strong){line-height:1.22}
+html[dir=rtl] #peplot{min-height:65px}
+html[dir=rtl] #valuation{min-height:116px}
+html[dir=rtl] #appUpdates .actions{flex-wrap:wrap}
+@media(max-width:1150px){
+ html[dir=rtl] #peDiff:not(:empty){font-size:11px;padding:2px 4px}
+ html[dir=rtl] #peHeader :is(.average,.median):before{width:9px;margin-inline:3px}
+ html[dir=rtl] #peHeader{font-size:11px;gap:4px;min-height:31px}
+ html[dir=rtl] #peTitle{font-size:12px}
+}

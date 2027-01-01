@@ -10,6 +10,8 @@ StockLens uses dynamically linked [Qt and Qt for Python](https://doc.qt.io/qtfor
 
 For the pinned Qt 6.11.3 release see the [Qt sources](https://download.qt.io/archive/qt/6.11/6.11.3/submodules/), [Qt for Python sources](https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.11.3) and [Qt for Python build instructions](https://doc.qt.io/qtforpython-6/building_from_source/index.html). Chromium and dependencies embedded in Qt WebEngine have additional terms. See [Qt WebEngine licensing and third-party credits](https://doc.qt.io/qt-6/qtwebengine-licensing.html) and the corresponding qtwebengine source tree. See also the [Certifi source](https://github.com/certifi/python-certifi).
 
+Update verification uses the [cryptography package](https://cryptography.io/en/latest/), licensed under Apache-2.0 or BSD-3-Clause, with CFFI (MIT) and pycparser (BSD). The package licences are included in the application.
+
 ## Data providers
 
 Contains software to retrieve the [Defeat Beta financial database](https://huggingface.co/datasets/defeatbeta/yahoo-finance-data) from Hugging Face, available under the [Open Data Commons Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/). The dataset cites Yahoo Finance and other sources. StockLens builds derived views and computes aggregates on the user's device. The downloadable listing directory is from [Nasdaq Trader](https://www.nasdaqtrader.com/trader.aspx?id=symbollookup). Users are responsible for complying with applicable provider terms. Data rights are separate from software rights. No endorsement is implied.
