@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install --only-binary=:all: -r requirements-build.txt
+      - run: 'python -m pip install --only-binary=:all: -r requirements-build.txt'
       - run: python -m unittest discover -s tests
       - run: python packaging/build.py --freeze-only
       - name: Open the packaged interface with software rendering on the virtual Mac
