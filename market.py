@@ -220,7 +220,7 @@ def refresh(notice,activate):
         tmp=Path(tmp)
         dest=tmp/'snapshot'
         dest.mkdir()
-        conn.headers.update({'User-Agent':'StockLens/0.1.0 (desktop research app)'})
+        conn.headers.update({'User-Agent':'StockLens/0.1.1 (desktop research app)'})
         _fetch(conn,SOURCE+'spec.json',dest/'spec.json',notice,'Checking data sources')
         spec=read(dest/'spec.json')
         hashes=spec.get('hashes',{})

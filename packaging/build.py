@@ -69,7 +69,7 @@ Section: utils
 Priority: optional
 Maintainer: StockLens contributors <{contact}>
 Installed-Size: {size // 1024}
-Depends: libc6 (>= 2.39), libstdc++6, libnss3, libasound2t64, libdbus-1-3, libgl1, libegl1, libfontconfig1, libx11-6, libxcb-cursor0, libxcb-icccm4, libxcb-keysyms1, libxcb-xkb1, libxkbcommon-x11-0, libxcomposite1, libxdamage1, libxrandr2, libxfixes3, libxtst6, libgbm1
+Depends: libc6 (>= 2.39), libstdc++6, libnss3, libasound2t64, libdbus-1-3, libgl1, libegl1, libfontconfig1, libx11-6, libxcb-cursor0, libxcb-shape0, libxcb-icccm4, libxcb-keysyms1, libxcb-xkb1, libxkbcommon-x11-0, libxcomposite1, libxdamage1, libxrandr2, libxfixes3, libxtst6, libgbm1
 Description: Desktop equity screener and financial charts
  Explore US-listed companies with locally stored market data.
  Download the financial data directly from providers on first launch.

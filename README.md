@@ -10,17 +10,17 @@ A desktop stock screener for exploring US-listed companies. Browse long-term can
 
 ## Install
 
-Choose your free **StockLens 0.1.0** installer below. Python and the desktop runtime are included. You can also [browse release files](https://github.com/Minnerman/StockLens/releases/latest).
+Choose your free **StockLens 0.1.1** installer below. Python and the desktop runtime are included. You can also [browse release files](https://github.com/Minnerman/StockLens/releases/latest).
 
 | Computer | Download | Install |
 | --- | --- | --- |
-| Windows 11, x64 | [Windows setup (.exe)](https://github.com/Minnerman/StockLens/releases/download/v0.1.0/StockLens-0.1.0-windows-x64.exe) | Run Setup and open StockLens from Start. The desktop shortcut is optional. |
-| Mac, Apple silicon | [Mac Apple silicon (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.1.0/StockLens-0.1.0-macos-arm64.dmg) | Open the disk image and drag StockLens into Applications. |
-| Mac, Intel | [Mac Intel (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.1.0/StockLens-0.1.0-macos-x64.dmg) | Use the Intel disk image and drag StockLens into Applications. |
-| Linux Mint 22 or Ubuntu 24.04, x64 | [Mint / Ubuntu (.deb)](https://github.com/Minnerman/StockLens/releases/download/v0.1.0/StockLens-0.1.0-linux-x64.deb) | Open the package with the software installer, select Install and launch StockLens from the menu. |
-| Other compatible Linux desktops, x64 | [Linux archive (.tar.gz)](https://github.com/Minnerman/StockLens/releases/download/v0.1.0/StockLens-0.1.0-linux-x64.tar.gz) | Extract the entire folder and run the StockLens executable. Requires a compatible desktop and system libraries, including glibc 2.39 or newer. |
+| Windows 11, x64 | [Windows setup (.exe)](https://github.com/Minnerman/StockLens/releases/download/v0.1.1/StockLens-0.1.1-windows-x64.exe) | Run Setup and open StockLens from Start. The desktop shortcut is optional. |
+| Mac, Apple silicon | [Mac Apple silicon (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.1.1/StockLens-0.1.1-macos-arm64.dmg) | Open the disk image and drag StockLens into Applications. |
+| Mac, Intel | [Mac Intel (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.1.1/StockLens-0.1.1-macos-x64.dmg) | Use the Intel disk image and drag StockLens into Applications. |
+| Linux Mint 22 or Ubuntu 24.04, x64 | [Mint / Ubuntu (.deb)](https://github.com/Minnerman/StockLens/releases/download/v0.1.1/StockLens-0.1.1-linux-x64.deb) | Open the package with the software installer, select Install and launch StockLens from the menu. |
+| Other compatible Linux desktops, x64 | [Linux archive (.tar.gz)](https://github.com/Minnerman/StockLens/releases/download/v0.1.1/StockLens-0.1.1-linux-x64.tar.gz) | Extract the entire folder and run the StockLens executable. Requires a compatible desktop and system libraries, including glibc 2.39 or newer. |
 
-These are preview builds. Windows and macOS packages do not have verified publisher signatures or Apple notarisation. Your system may warn or block installation. Use a trusted release and compare its file digest to [SHA256SUMS.txt](https://github.com/Minnerman/StockLens/releases/download/v0.1.0/SHA256SUMS.txt). Follow your operating system's security guidance. The source build is also available below.
+These are preview builds. Windows and macOS packages do not have verified publisher signatures or Apple notarisation. Your system may warn or block installation. Use a trusted release and compare its file digest to [SHA256SUMS.txt](https://github.com/Minnerman/StockLens/releases/download/v0.1.1/SHA256SUMS.txt). Follow your operating system's security guidance. The source build is also available below.
 
 ## Get started
 
