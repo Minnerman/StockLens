@@ -7,6 +7,7 @@ from pathlib import Path
 root = Path(SPECPATH).parent
 build = root / 'build'
 assets = ['index.html', 'app.js', 'chart.js', 'financials.js', 'welcome.js', 'welcome.css',
+          'etf.js', 'etf.css', 'etf_charts.js', 'etf_charts.css',
           'style.css', 'i18n.js', 'i18n.css', 'install.js', 'stocklens.svg',
           'README.md', 'README.fa.md', 'LICENSE', 'THIRD_PARTY.md']
 files = [(str(root / filename), '.') for filename in assets]

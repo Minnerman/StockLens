@@ -1,0 +1,82 @@
+/* Prices, performance panels and the ETF comparison sheet. */
+.fc-chart,.fc-dialog{--fc-edge:var(--border,var(--line));--fc-dim:var(--sunken,var(--light));font-variant-numeric:tabular-nums}
+.fc-chart{height:100%;min-height:440px;min-width:0;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.fc-tools,.fc-steps,.fc-range,.fc-end,.fc-quote,.fc-axis,.fc-axis>div,.fc-caption,.fc-chips,.fc-head,.fc-chips>div,.fc-holding{display:flex;align-items:center}
+.fc-tools{padding:7px 0;gap:10px;flex-wrap:wrap;row-gap:3px;font-size:13px}
+.fc-steps{gap:1px;padding:2px;border-radius:8px;border:1px solid var(--line);background:var(--fc-dim)}
+.fc-end{gap:6px;margin-inline-start:auto}
+.fc-tools button,.fc-range button{padding:6px 9px;color:var(--muted);line-height:1.4}
+.fc-range button{padding-inline:8px}
+.fc-tools button[aria-pressed=true],.fc-range button[aria-pressed=true],.fc-end button[data-action=compare]{background:var(--tint);color:var(--accent)}
+.fc-end button[data-action=spy][aria-pressed=true],.fc-spy{color:var(--mean)}
+.fc-end button[data-action=spy][aria-pressed=true]{background:color-mix(in srgb,var(--mean) 13%,var(--surface))}
+.fc-spy:before{content:'';display:inline-block;vertical-align:middle;width:13px;border-top:2px dashed currentColor;margin-inline-end:5px}
+.fc-quote,.fc-caption{font-size:12px;color:var(--muted);gap:11px;min-height:29px;white-space:nowrap}
+.fc-quote{flex-wrap:wrap;row-gap:1px;padding:2px 0}
+.fc-quote strong,.fc-quote bdi{font-weight:600;color:var(--ink)}
+.fc-quote b{margin-inline-start:auto;border-radius:5px;padding:3px 7px}
+html[dir=rtl] .fc-quote b{margin-left:0;margin-right:auto}
+.fc-quote .up{background:var(--gain,#29ac8619)}.fc-quote .down{background:var(--loss,#ef597819)}
+.fc-plot,.fc-viz{position:relative;min-width:0}
+.fc-plot canvas,.fc-viz canvas{position:absolute;inset:0;display:block;width:100%;height:100%;direction:ltr}
+.fc-price{flex:2.75 1 0;min-height:125px}
+.fc-sub{flex:1.05 1 0;min-height:45px}
+.fc-sub:nth-last-child(2){flex-basis:22px;min-height:67px}
+.fc-caption{border-top:1px solid var(--line);padding:4px 0;min-height:35px}
+.fc-chart .fc-caption select{background-color:var(--fc-dim);font-size:12px;color:var(--ink);font-weight:600;border:1px solid var(--fc-edge);padding-block:4px;width:auto;max-width:48%;border-radius:6px}
+.fc-caption strong{font-size:14px}
+.fc-caption small,.fc-axis small{font-size:12px}
+.fc-caption small{overflow:hidden;text-overflow:ellipsis}
+.fc-axis{gap:13px;color:var(--muted);font-size:12px;padding:3px 0 6px}
+.fc-axis>div{border-radius:6px;overflow:hidden;border:1px solid var(--fc-edge)}
+.fc-axis button{padding:3px 10px;border-radius:0;font-size:13px}
+.fc-axis button:nth-child(2){border-inline:1px solid var(--fc-edge);font-size:12px}
+.fc-axis small{margin-inline-start:auto}
+.fc-tight .fc-tools,.fc-tight .fc-axis,.fc-tight .fc-quote,.fc-tight .fc-caption small{font-size:11px;gap:6px;row-gap:2px}
+.fc-tight .fc-tools button,.fc-tight .fc-axis button{padding-inline:6px}
+.fc-tight .fc-end{gap:2px}
+.fc-tight .fc-caption{gap:7px}
+.fc-tight .fc-axis small{display:none}
+.fc-small .fc-tools button{padding-inline:4px}
+.fc-small .fc-quote{white-space:normal}
+.fc-small .fc-caption select{font-size:11px}
+.fc-small .fc-caption strong{font-size:12px}
+
+dialog.fc-dialog{max-width:96vw;width:1140px;max-height:94vh;overflow:auto;padding:0 23px 22px;background-color:var(--surface);color:var(--ink);border:1px solid var(--fc-edge);border-radius:14px}
+.fc-head{position:sticky;top:0;z-index:2;gap:18px;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--surface);padding:15px 0}
+.fc-head h3{font-size:19px;white-space:nowrap}
+.fc-head .fc-close{color:var(--muted);font-size:23px;padding:4px 8px;line-height:1}
+.fc-head .fc-range{font-size:12px}
+.fc-head .fc-range button{padding-inline:7px}
+.fc-find{flex:1;max-width:350px;position:relative}
+.fc-find input{border-radius:7px;width:100%;padding:9px 50px 9px 12px;background:var(--fc-dim);border:1px solid var(--fc-edge);font-size:13px;line-height:1.3;text-align:left}
+[dir=rtl] .fc-find input{padding:9px 12px 9px 50px;text-align:right}
+.fc-find small{position:absolute;inset-inline-end:13px;top:50%;transform:translateY(-50%);color:var(--muted);direction:ltr;font-size:12px}
+html[dir=rtl] .fc-find small{right:auto;left:13px}
+.fc-matches{position:absolute;top:calc(100% + 5px);inset-inline-start:0;padding:5px;background:var(--surface);border:1px solid var(--fc-edge);border-radius:9px;width:max(100%,395px);box-shadow:0 10px 30px #0003;font-size:13px}
+.fc-matches button,.fc-matches div{display:block;width:100%;overflow:hidden;text-align:left;text-overflow:ellipsis;padding:9px;color:var(--muted);font-weight:400}
+.fc-matches button b{display:inline-block;min-width:60px;font-size:14px;color:var(--ink)}
+.fc-matches button[aria-selected=true]{background:var(--select)}
+.fc-chips{gap:8px;flex-wrap:wrap;padding:14px 0 10px}
+.fc-chips>div{gap:7px;padding:6px 6px 6px 10px;background:var(--fc-dim);border-radius:7px;line-height:1.35;font-size:13px;font-weight:650}
+.fc-chips>div:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--fc-series)}
+.fc-chips>div b{font-size:12px;font-weight:600;color:var(--fc-series);min-width:67px}
+.fc-chips button{padding:0 5px;font-size:16px;color:var(--muted)}
+.fc-comparison-meta,.fc-hint{font-size:12px;line-height:1.6;color:var(--muted);padding:3px 0}
+.fc-comparison-meta b{font-size:14px;color:var(--ink)}
+.fc-viz{height:clamp(165px,28vh,310px);margin-block:6px}
+.fc-dialog table{border-spacing:0;table-layout:fixed;width:100%;font-size:13px;user-select:text;margin-top:12px}
+.fc-dialog th,.fc-dialog td{border-bottom:1px solid var(--line);font-weight:500;padding:9px 10px;text-align:end;vertical-align:middle;overflow-wrap:anywhere}
+.fc-dialog th:first-child{text-align:start;width:21%;color:var(--muted)}
+.fc-dialog thead th{background:var(--fc-dim);font-weight:650;font-size:14px;position:sticky;top:67px;z-index:1}
+.fc-dialog tr.fc-section th{font-weight:650;color:var(--ink);background:var(--fc-dim)}
+.fc-holding{gap:3px;justify-content:space-between;white-space:nowrap}
+.fc-holding button,.fc-holding span{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;padding:3px}
+.fc-holding button{color:var(--accent)}.fc-holding button:hover{text-decoration:underline}
+.fc-holding bdi{color:var(--muted);font-size:12px}
+@media(max-width:1100px){
+ dialog.fc-dialog{padding-inline:16px}
+ .fc-dialog .fc-head{gap:9px}.fc-dialog h3{font-size:17px}
+ .fc-chips{gap:5px}.fc-chips>div{gap:5px;font-size:12px;padding-inline:6px}
+ .fc-dialog th,.fc-dialog td{padding:7px 6px;font-size:12px}
+}

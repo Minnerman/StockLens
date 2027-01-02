@@ -26,3 +26,6 @@ release/
 .idea/
 .vscode/
 !packaging/StockLens.spec
+
+etf-preferences.new
+etf-*/

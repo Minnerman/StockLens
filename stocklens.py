@@ -16,8 +16,9 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from app_updates import AppUpdates
 import self_update
+import etf
 
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 ROOT = Path(__file__).resolve().parent
 INDEX = QUrl.fromLocalFile(str(ROOT / "index.html"))
 LINKS = {
@@ -120,6 +121,7 @@ class Channel(QObject):
         super().__init__()
         self.library = library
         self.smoke = smoke
+        self.etfs = etf.Service(library.home, library.data, lambda: library.snapshot, self.send)
         self.busy = False
         self.stop = threading.Event()
         self.done.connect(self.finished)
@@ -201,6 +203,7 @@ class Channel(QObject):
                 self.send("language", "fa" if language == "fa" else "en")
                 if lib.snapshot:
                     self.send("init", dict(lib.snapshot, pref=lib.preference()))
+                    self.etfs.init()
                 else:
                     self.send("welcome", {"repair": lib.opening_error, "version": VERSION})
                 if not self.smoke:
@@ -213,7 +216,7 @@ class Channel(QObject):
                 self.updates.handle(msg.get("action"))
                 self.report_version()
             elif cmd == "installRelease" and self.package and not self.smoke and not self.installing:
-                if self.busy:
+                if self.busy or self.etfs.busy:
                     self.set_install_status("busy")
                 elif (self.updates.available() and not self.updates.checking
                       and msg.get("version") == self.updates.latest):
@@ -239,8 +242,10 @@ class Channel(QObject):
                 self.send("financials", {"t": ticker, "accounts": rows})
             elif cmd == "save" and lib.snapshot and isinstance(msg["pref"], dict):
                 lib.market.write(lib.prefs, msg["pref"])
+            elif cmd.startswith("etf") and not self.smoke:
+                self.etfs.handle(msg, self.busy or self.installing)
             elif cmd == "link":
-                url = LINKS.get(msg["kind"])
+                url = LINKS.get(msg["kind"]) or etf.link(msg["kind"], ticker)
                 if msg["kind"] == "release":
                     url = self.updates.release_page()
                 if msg["kind"] == "finviz" and ticker in lib.symbols:
@@ -250,6 +255,9 @@ class Channel(QObject):
                 if url:
                     QDesktopServices.openUrl(QUrl(url))
             elif cmd == "refresh" and not self.busy and not self.smoke and not self.installing:
+                if self.etfs.busy:
+                    self.send("failed", "An ETF download is in progress.")
+                    return
                 self.busy = True
                 self.stop.clear()
                 threading.Thread(target=self.refresh, daemon=True).start()
@@ -283,6 +291,7 @@ class Channel(QObject):
         self.busy = False
         if event == "updated":
             self.send(event, dict(self.library.snapshot, pref=self.library.preference()))
+            self.etfs.init()
         else:
             self.send(event, message)
 
@@ -318,7 +327,7 @@ class Window(QMainWindow):
     def closeEvent(self, event):
         if self.bridge.installing:
             event.ignore()
-        elif self.bridge.busy:
+        elif self.bridge.busy or self.bridge.etfs.busy:
             event.ignore()
             self.bridge.send("message", "A data update is running. Stop it or wait for it to finish.")
         else:

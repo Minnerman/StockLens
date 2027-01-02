@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=StockLens
-GenericName=Equity screener
+GenericName=Stock and ETF screener
 Comment=Explore financial statements and market history
 Exec=/opt/stocklens/StockLens
 Icon=stocklens
 Terminal=false
 Categories=Office;Finance;
-Keywords=stocks;equities;markets;charts;
+Keywords=stocks;equities;ETFs;funds;markets;charts;

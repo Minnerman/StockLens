@@ -294,7 +294,7 @@ function searchLibrary(){
  closeLookup();
  if(!q||!db)return;
  const ranked=[[],[],[],[],[]];
- for(const r of rows){
+ for(const r of rows.concat(window.ETFs?.rows()||[])){
   if(!r.key.includes(q))continue;
   const t=r.t.toLowerCase(),n=r.n.toLowerCase();
   const rank=t===q?0:n===q?1:t.startsWith(q)?2:n.startsWith(q)?3:4;
@@ -303,9 +303,9 @@ function searchLibrary(){
  // Within each rank the library is already ordered by market capitalisation.
  const hits=ranked.flat();
  suggestions=hits.slice(0,8);
- $('lookupStatus').textContent=hits.length?tr('All stocks')+' · '+fmt(hits.length,0)+(isPersian()?' نتیجه':hits.length===1?' match':' matches'):tr('No matches in the full library');
+ $('lookupStatus').textContent=hits.length?(window.ETFs?.rows().length?tr('Stocks and ETFs'):tr('All stocks'))+' · '+fmt(hits.length,0)+(isPersian()?' نتیجه':hits.length===1?' match':' matches'):tr('No matches in the full library');
  lookupList.innerHTML=suggestions.map((r,i)=>
-  '<div role="option" id="stockOption'+i+'" data-i="'+i+'"><b>'+esc(r.t)+'</b><span>'+esc(r.n)+'</span><small>'+esc(r.ex)+'</small></div>').join('');
+  '<div role="option" id="stockOption'+i+'" data-i="'+i+'"><b>'+esc(r.t)+'</b><span>'+esc(r.n)+'</span><small>'+esc(r.isFund?'ETF':r.ex)+'</small></div>').join('');
  $('lookupMenu').hidden=false;
  lookup.setAttribute('aria-expanded','true');
  highlightStock(0);
@@ -314,6 +314,7 @@ function openStock(i){
  const stock=suggestions[i];
  if(!stock)return;
  lookup.value='';closeLookup();lookup.blur();
+ if(window.ETFs?.open(stock))return;
  const pos=list.indexOf(stock);
  // Keep the current sidebar position when looking outside its results.
  pick(pos<0?idx:pos,false,stock);
@@ -338,6 +339,7 @@ document.addEventListener('keydown',e=>{
  if(!db||document.querySelector('dialog[open]'))return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();lookup.focus();lookup.select();return}
  if(e.target===lookup||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(window.ETFs?.shortcut(e))return;
  let k=e.key.toLowerCase();
  if(e.target===$('query')&&k==='escape'){$('clear').click();$('query').blur();return}
  if(e.target===$('query')&&k==='enter'){$('query').blur();return}
@@ -411,6 +413,7 @@ window.addEventListener('stocklens-language',()=>{
  if(document.querySelector('main.full'))$('expand').title=tr('Restore screener (E)');
 });
 window.deliver=(event,value)=>{
+ if(event.startsWith('etf')){window.ETFs?.receive(event,value);return}
  if(event==='language'){setLanguage(value);return}
  if(event==='appUpdates'){displayUpdates(value);return}
  if(event==='welcome'){showWelcome(value);return}
