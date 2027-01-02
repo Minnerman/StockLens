@@ -1,6 +1,8 @@
 """Local update checks. No network, desktop app or real installer required."""
+import errno
 import io
 from pathlib import Path
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -85,6 +87,25 @@ class UpdateTests(unittest.TestCase):
             with self.assertRaises((OSError, tarfile.FilterError)):
                 updater._unpack(self.archive, self.root / f"package{i}")
             self.assertFalse((self.root / "outside").exists())
+
+    def test_apple_busy_image_retries_normal_eject(self):
+        mount = self.root / "mount"
+        cmd = ["/usr/bin/hdiutil", "detach", mount]
+        busy = subprocess.CalledProcessError(errno.EBUSY, cmd)
+        with patch.object(updater.time, "sleep") as pause, \
+             patch.object(updater.subprocess, "run", side_effect=[busy, None]) as run:
+            updater._mac_detach(mount)
+            self.assertEqual([call.args[0] for call in run.call_args_list], [cmd, cmd])
+            pause.assert_called_once_with(2)
+
+    def test_apple_detach_errors_still_abort(self):
+        for code, attempts in ((errno.EBUSY, 3), (errno.EPERM, 1)):
+            error = subprocess.CalledProcessError(code, "detach")
+            with patch.object(updater.time, "sleep"), \
+                 patch.object(updater.subprocess, "run", side_effect=error) as run:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    updater._mac_detach(self.root / "mount")
+                self.assertEqual(run.call_count, attempts)
 
     def test_mount_detached_even_when_copy_fails(self):
         def error_on_copy(command, **kwargs):

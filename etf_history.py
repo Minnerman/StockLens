@@ -17,7 +17,7 @@ SERIES = 'https://etfiq.com/data/series/'
 def download(url, stop):
     # Endpoints are fixed. Scope redirects to HTTPS and bound the decoded size.
     with requests.get(url, timeout=(5, 15), stream=True,
-                      headers={'User-Agent': 'StockLens/0.3.0 (+https://github.com/Minnerman/StockLens)'}) as response:
+                      headers={'User-Agent': 'StockLens/0.3.1 (+https://github.com/Minnerman/StockLens)'}) as response:
         response.raise_for_status()
         if not response.url.startswith('https://'):
             raise ValueError('Insecure download')

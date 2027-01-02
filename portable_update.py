@@ -1,5 +1,6 @@
 """Stage an authenticated StockLens download outside the live installation."""
 import ctypes
+import errno
 import os
 from pathlib import Path
 import plistlib
@@ -8,6 +9,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 
 
 def _exchange(live, staged):
@@ -47,6 +49,19 @@ def _unpack(archive, target):
         package.extractall(target, filter=check)
 
 
+def _mac_detach(mount):
+    # macOS can briefly hold the read-only image open after ditto finishes.
+    # Only retry a busy volume. Never force an eject or ignore a failure.
+    for retry_delay in (2, 5, None):
+        try:
+            subprocess.run(["/usr/bin/hdiutil", "detach", mount], check=True, timeout=45)
+            return
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != errno.EBUSY or retry_delay is None:
+                raise
+            time.sleep(retry_delay)
+
+
 def _mac_copy(image, target):
     # Keep the mount outside the tree cleaned up after a failed copy.
     mount = Path(tempfile.mkdtemp(prefix="stocklens-image-"))
@@ -59,7 +74,7 @@ def _mac_copy(image, target):
                 raise OSError("No StockLens application in disk image")
             subprocess.run(["/usr/bin/ditto", "--qtn", source, target], check=True, timeout=240)
         finally:
-            subprocess.run(["/usr/bin/hdiutil", "detach", mount], check=True, timeout=45)
+            _mac_detach(mount)
     finally:
         if mount.exists() and not mount.is_mount():
             mount.rmdir()
