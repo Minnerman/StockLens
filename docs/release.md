@@ -22,8 +22,8 @@ git push -u origin main
 When ready for the draft, tag the tested revision. Use the format `vMAJOR.MINOR.PATCH`, matching `VERSION` in `stocklens.py`. Mark the published stable release as latest so the in-app update check detects it. The checker uses the public Minnerman/StockLens repository specified in `app_updates.py`. Forks should change both repository URLs before publishing their own builds.
 
 ```sh
-git tag v0.3.1
-git push origin v0.3.1
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 ## Local development and packaging
@@ -43,6 +43,7 @@ The build produces the native installer for the current platform in `release/`. 
 - Use standard GitHub-hosted runners and review any applicable account allowances before starting a build. No application server or StockLens account is involved in a user's data downloads.
 - This workflow does not use a publisher certificate, Microsoft signing service or Apple Developer credentials. For wider distribution consider publisher signing, Apple notarisation and testing on machines with normal OS security policies. If signing externally, recompute the checksums for the actual distributed packages.
 - Confirm the notices and access to corresponding library sources for the exact binary versions distributed. The Debian package uses the repository owner's GitHub noreply address in Actions. For a local test build it uses a localhost address.
+- In a separate test library, check Basic, Complete and Update. Pause, reopen and resume a download. Confirm saved charts work offline and missing histories are reported accurately in English and Persian. Use synthetic data in automated tests.
 - Preserve third-party licences and attribution. Financial data has separate terms. Never add populated libraries, real-data screenshots, user settings or tokens to the published repository, installers, workflow artifacts or example archives.
 
 ## Sign updates before publishing
@@ -52,7 +53,7 @@ StockLens 0.2.2 and later use the Ed25519 public key in `self_update.py` to veri
 Use a fresh, private directory outside the repository. Set `STOCKLENS_SIGNING_KEY` to the path of the release maintainer’s private PEM file. Keep the key on the release computer and maintain a secure offline backup. Never commit the key, print its contents or include it in a package.
 
 ```sh
-tag=v0.3.1
+tag=v0.4.0
 repo=Minnerman/StockLens
 gh release download "$tag" --repo "$repo" --pattern 'SHA256SUMS.txt'
 # Compare the hashes with the verified builds for this exact tag first.

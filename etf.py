@@ -11,6 +11,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 from pathlib import Path
 
+import requests
+
+import etf_net
 import market
 import etf_facts
 import etf_history as history
@@ -24,10 +27,9 @@ MESSAGES = {
     'history': ('Saving price and distribution histories', 'ذخیرهٔ تاریخچهٔ قیمت و پرداخت‌ها'),
     'saving': ('Saving ETF library…', 'ذخیرهٔ کتابخانهٔ صندوق‌ها…'),
     'busy': ('Finish the current update first.', 'ابتدا به‌روزرسانی فعلی را تکمیل کنید.'),
-    'cancelled': ('ETF download cancelled. Saved data is unchanged.', 'دریافت صندوق‌ها لغو شد. اطلاعات قبلی حفظ شد.'),
-    'failed': ('ETF update failed. Check your connection and free space. Saved data is unchanged.',
+    'interrupted': ('Some files could not be downloaded. Resume to retry.', 'دریافت بعضی فایل‌ها انجام نشد. برای تلاش مجدد «ادامه» را بزنید.'),
+    'failed': ('ETF update failed. Check your connection and free space. Saved funds are kept.',
                'به‌روزرسانی صندوق‌ها انجام نشد. اتصال و فضای خالی را بررسی کنید. اطلاعات قبلی حفظ شد.'),
-    'partial': ('Some histories could not be refreshed.', 'بعضی تاریخچه‌ها به‌روز نشدند.'),
     'corrupt': ('Cannot read the ETF library. Check your data folder.', 'خواندن کتابخانهٔ صندوق‌ها ممکن نیست. پوشهٔ داده‌ها را بررسی کنید.'),
 }
 
@@ -114,6 +116,9 @@ class Service:
         self._workers = threading.BoundedSemaphore(3)
         self._locks = [threading.Lock() for _ in range(31)]
         self._generation = 0
+        self._local = None
+        self.complete = False
+        self._local_date = None
 
     def _connect(self):
         return sqlite3.connect(self.db, timeout=15)
@@ -135,12 +140,19 @@ class Service:
                             result['rows'] = [json.loads(r[0]) for r in db.execute('SELECT summary FROM funds')]
             except (ValueError, sqlite3.Error):
                 result.update(warning=MESSAGES['corrupt'][0], warningFa=MESSAGES['corrupt'][1])
+        self.complete = result.get('complete', False)
         self.send('etfInit', result)
 
-    def _status(self, key, percent=None, suffix=''):
+    def _status(self, key):
         en, fa = MESSAGES[key]
-        self.send('etfProgress' if percent is not None else 'etfError',
-                  dict(text=en+suffix, textFa=fa+suffix, percent=percent))
+        error = dict(text=en, textFa=fa)
+        if self.db.is_file():
+            try:
+                with closing(self._connect()) as db:
+                    error['pending'] = self._meta(db).get('pending')
+            except (ValueError, sqlite3.Error):
+                pass
+        self.send('etfError', error)
 
     def handle(self, msg, blocked=False):
         cmd = msg['cmd']
@@ -150,9 +162,13 @@ class Service:
             if blocked or self.busy or not self.snapshot():
                 self._status('busy')
                 return
+            mode = msg.get('mode', 'update')
+            if mode not in ('basic', 'complete', 'update', 'resume'):
+                self._status('failed')
+                return
             self.busy = True
             self.stop.clear()
-            threading.Thread(target=self._refresh, daemon=True).start()
+            threading.Thread(target=self._refresh, args=(mode,), daemon=True).start()
         elif cmd == 'etfCancel':
             if self.busy:
                 self.stop.set()
@@ -168,36 +184,50 @@ class Service:
             self.stocks = (snapshot, stock_ratios(self.data, snapshot))
         return self.stocks[1]
 
-    def _enrich(self, fund, old, spy, stop, force=False):
-        """Reuse the local snapshot on network failure. Cache a separate dated book."""
+    def _enrich(self, fund, old, spy, stop, force=False, *, end=None, book_date=None):
+        """Refresh changed series only. Preserve previously verified data on errors."""
         t = fund['t']
-        same = old.get('snapshot') == fund['asof']
-        if same and not force and old.get('daily'):
+        if stop.is_set():
+            raise InterruptedError()
+        bars = old.get('daily') or []
+        same = old.get('snapshot') == fund['asof'] and old.get('stockDate') == self.snapshot().get('through')
+        due = end or fund.get('date') or fund['asof']
+        if (not force and same and not old.get('retry') and old.get('checked')
+                and (not end or (bars and not old.get('priceOnly') and bars[-1][0] >= end))
+                and (not book_date or (old.get('detail') or {}).get('holdingsDate') == book_date)):
             return old
         cache = dict(old)
+        cache.pop('retry', None)
         try:
-            if force or not old.get('daily') or old['daily'][-1][0] < (fund.get('date') or fund['asof']):
-                fresh = history.history(t, fund['ex'], quotes(self.data, t), stop)
-                if old.get('daily') and (fresh['daily'][-1][0] < old['daily'][-1][0] or
-                                         len(fresh['daily']) < len(old['daily']) * .9):
-                    raise ValueError('Stale prices')
-                cache.update(fresh)
-            bars = cache['daily']
-            cache['stats'] = history.measures(bars, bars if t == 'SPY' else spy)
-            cache['snapshot'] = fund['asof']
-        except Exception:
-            if stop.is_set():
-                raise InterruptedError()
-            cache['snapshot'] = None
+            if force or not bars or bars[-1][0] < due or (end and old.get('priceOnly')):
+                use_local = self._local_date != self.snapshot().get('through') or self._local is None or t in self._local
+                local = quotes(self.data, t) if use_local else []
+                fresh = history.history(t, fund['ex'], local, stop, available=end != '', fund=fund)
+                if fresh:
+                    if bars and (fresh['daily'][-1][0] < bars[-1][0] or
+                                 len(fresh['daily']) < len(bars) * .9):
+                        raise ValueError('Stale prices')
+                    for key in ('ohlcSource', 'priceOnly'):
+                        cache.pop(key, None)
+                    cache.update(fresh)
+                    bars = cache['daily']
+            if bars:
+                cache['stats'] = history.measures(bars, bars if t == 'SPY' else spy)
+        except (requests.RequestException, ValueError, TypeError, KeyError, ArithmeticError, IndexError):
+            cache['retry'] = True
         if stop.is_set():
             raise InterruptedError()
         try:
-            detail = etf_facts.detail(t, lambda *_: None, stop, stock_rows=self._stocks(), fund=fund)
+            detail = etf_facts.detail(t, lambda *_: None, stop, stock_rows=self._stocks(), fund=fund,
+                                      book_date=book_date, previous=old.get('detail'))
             if detail:
                 cache['detail'] = detail
-        except Exception:
-            if stop.is_set():
-                raise InterruptedError()
+        except (requests.RequestException, ValueError, TypeError, KeyError, ArithmeticError, IndexError):
+            cache['retry'] = True
+        if stop.is_set():
+            raise InterruptedError()
+        if not cache.get('retry'):
+            cache.update(snapshot=fund['asof'], stockDate=self.snapshot().get('through'), checked=True)
         return cache
 
     @staticmethod
@@ -219,25 +249,46 @@ class Service:
         history.valuations(out, prior)
         return out
 
-    def _refresh(self):
+    def _refresh(self, mode='update'):
+        if self.stop.is_set() and not self.busy:
+            self._status('interrupted')
+            return
+        result = None
         try:
             with tempfile.TemporaryDirectory(prefix='etf-', dir=self.home) as tmp:
-                self._update(Path(tmp))
+                self._update(Path(tmp), mode)
         except Exception:
+            if not self.stop.is_set():
+                result = 'failed'
+        finally:
             self.busy = False
-            self._status('cancelled' if self.stop.is_set() else 'failed')
+        if result:
+            self._status(result)
         else:
-            self.busy = False
             self.init()
 
-    def _update(self, folder):
-        def notice(key, pct):
-            if self.stop.is_set():
-                raise InterruptedError()
-            self._status(key, round(pct*.44))
+    @staticmethod
+    def _meta(db):
+        row = db.execute('SELECT value FROM meta').fetchone()
+        return json.loads(row[0]) if row else {}
 
-        notice('funds', 0)
+    @staticmethod
+    def _save_meta(db, info):
+        db.execute('DELETE FROM meta')
+        db.execute('INSERT INTO meta VALUES(?)', (encode(info),))
+
+    def _catalogue(self, folder, notice):
         directory = listings(self.data)
+        # A standalone ETF refresh also picks up new symbols between stock updates.
+        if len(directory) >= 100:
+            try:
+                raw = etf_net.fetch(market.DIRECTORY, self.stop, 8_000_000)
+                (folder / 'traded.txt').write_bytes(raw)
+                updated = listings(folder)
+                if len(updated) >= .8 * len(directory):
+                    directory = updated
+            except (requests.RequestException, ValueError, KeyError):
+                pass  # Stock setup also retains a validated exchange directory.
         if not directory:
             raise ValueError('Missing listing directory')
         funds = etf_facts.fetch(folder, set(directory), self._stocks(), notice, self.stop)
@@ -246,64 +297,173 @@ class Service:
         for ticker, fund in funds.items():
             fund['ex'] = directory[ticker]
         through = max(row['asof'] for row in funds.values())
+        indexes = etf_facts.availability(self.stop, through) if len(funds) >= 100 else {}
+        return funds, through, indexes
+
+    def _plan(self, db, folder, info, task):
+        def notice(key, pct):
+            if self.stop.is_set():
+                raise InterruptedError()
+            self._progress(task, key, round(pct * .1))
+        notice('funds', 0)
+        funds, through, indexes = self._catalogue(folder, notice)
+        previous = db.execute('SELECT COUNT(*) FROM funds').fetchone()[0]
+        if (info.get('through') or '') > through or len(funds) < previous * .8:
+            raise ValueError('Stale or incomplete catalogue')
+        mode = task['mode']
+        complete = mode == 'complete' or (mode == 'update' and info.get('complete', False))
+        cached = {r[0] for r in db.execute('SELECT t FROM history')}
+        desired = set(funds) if complete else set(STARTERS)
+        if mode == 'update':
+            desired.update(cached)
+        selected = [t for t in dict.fromkeys(STARTERS + sorted(desired,
+                    key=lambda k: (-(funds.get(k, {}).get('aum') or 0), k))) if t in funds]
+        task.update(total=len(selected), phase='histories')
+        # Publish only a verified catalogue. Retain the last working chart and
+        # its dated details until each replacement can be committed with its row.
+        with db:
+            db.execute('DELETE FROM work')
+            db.execute('CREATE TEMP TABLE incoming(t TEXT PRIMARY KEY)')
+            db.executemany('INSERT INTO incoming VALUES(?)', ((t,) for t in funds))
+            db.execute('DELETE FROM history WHERE t NOT IN (SELECT t FROM incoming)')
+            db.execute('DELETE FROM funds WHERE t NOT IN (SELECT t FROM incoming)')
+            for t, fund in funds.items():
+                if self.stop.is_set():
+                    raise InterruptedError()
+                old = db.execute('SELECT fund FROM funds WHERE t=?', (t,)).fetchone() if t in cached else None
+                prior = unpacked(old[0]) if old else {}
+                if prior.get('inception') and fund.get('inception') and prior.get('historyThrough', '') < fund['inception'] and prior['inception'] != fund['inception']:
+                    db.execute('DELETE FROM history WHERE t=?', (t,))
+                    prior = {}
+                # A Basic refresh must not discard any previously opened funds.
+                row = dict(prior, **fund)
+                if prior.get('bookKind') and prior.get('holdings'):
+                    row.update({k: prior[k] for k in ('holdings','holdingsDate','holdingsCount') if k in prior})
+                if prior.get('historyThrough'):
+                    task['saved'] += 1
+                db.execute('INSERT OR REPLACE INTO funds VALUES(?,?,?)', (t, encode(summary(row)), packed(row)))
+            for t in selected:
+                end = indexes['series'].get(t, '') if 'series' in indexes else None
+                stamp = None
+                if 'books' in indexes:
+                    book = indexes['books'].get(t) or {}
+                    stamp = book.get('asOf') if book.get('n') else ''
+                db.execute('INSERT INTO work VALUES(?,?,?,?)', (t, packed(funds[t]), end, stamp))
+            info.clear()
+            info.update(date=dt.datetime.now(dt.timezone.utc).date().isoformat(),
+                        through=through, complete=complete, pending=task)
+            self._save_meta(db, info)
+        self._generation += 1
+
+    def _progress(self, task, key='history', percent=None):
+        en, fa = MESSAGES[key]
+        if percent is None:
+            percent = 10 + round(89*task['done']/max(1, task['total']))
+        self.send('etfProgress', dict(task, text=en, textFa=fa, percent=percent))
+
+    def _one(self, job, spy):
+        t, base, end, stamp, data = job
+        if self.stop.is_set():
+            raise InterruptedError()
+        old = unpacked(data)
+        fund = unpacked(base)
+        cache = self._enrich(fund, old, spy, self.stop, end=end, book_date=stamp)
+        row = self._merge(fund, cache, old.get('peHistory', []))
+        cache['peHistory'] = row.get('peHistory', [])
+        return (t, encode(summary(row)), packed(row), packed(cache), bool(old.get('daily')),
+                bool(cache.get('daily')), bool(cache.get('retry')), cache.get('daily') if t == 'SPY' else None)
+
+    def _run_queue(self, db, info):
+        task = info['pending']
+        self._progress(task)
+        row = db.execute("SELECT data FROM history WHERE t='SPY'").fetchone()
+        spy = unpacked(row[0]).get('daily', []) if row else []
+        self._stocks()
+        try:
+            with closing(market.db_connect()) as stocks:
+                self._local = {row[0] for row in stocks.execute('SELECT DISTINCT symbol FROM read_parquet(?)',
+                               [str(self.data / 'stock_prices.parquet')]).fetchall()}
+        except Exception:
+            self._local = set()
+        self._local_date = self.snapshot().get('through')
+        # Only the coordinator writes SQLite. Bound the number of histories
+        # kept in RAM and checkpoint each short group of completed downloads.
+        remaining = [r[0] for r in db.execute('SELECT t FROM work ORDER BY rowid')]
+        failures = 0
+        with ThreadPoolExecutor(max_workers=7) as pool:
+            while remaining and not self.stop.is_set():
+                count = 1 if remaining[0] == 'SPY' else 21
+                group, remaining = remaining[:count], remaining[count:]
+                pending = []
+                for t in group:
+                    job = db.execute('SELECT t,base,price_end,book_date,data FROM work LEFT JOIN history USING(t) WHERE t=?', (t,)).fetchone()
+                    pending.append(pool.submit(self._one, job, spy))
+                results = []
+                for future in as_completed(pending):
+                    try:
+                        results.append(future.result())
+                    except InterruptedError:
+                        if not self.stop.is_set():
+                            raise
+                batch_errors = 0
+                with db:
+                    for t, flat, fund, cache, had, has, retry, benchmark in results:
+                        task['saved'] += int(has) - int(had)
+                        if benchmark:
+                            spy = benchmark
+                        db.execute('INSERT OR REPLACE INTO history VALUES(?,?)', (t, cache))
+                        db.execute('UPDATE funds SET summary=?,fund=? WHERE t=?', (flat, fund, t))
+                        if retry:
+                            failures += 1
+                            batch_errors += 1
+                            continue
+                        db.execute('DELETE FROM work WHERE t=?', (t,))
+                        task['done'] += 1
+                        task['failed'] += int(not has)
+                    self._save_meta(db, info)
+                self._progress(task)
+                # Pause even late in a long download if the connection disappears.
+                if batch_errors >= 12:
+                    break
+        if task['done'] < task['total']:
+            if failures:
+                info.update(warning=MESSAGES['interrupted'][0], warningFa=MESSAGES['interrupted'][1])
+            with db:
+                self._save_meta(db, info)
+            return
+        self._progress(task, 'saving', 100)
+        info.pop('pending')
+        info.pop('warning', None)
+        info.pop('warningFa', None)
+        if task['failed']:
+            n = task['failed']
+            info.update(warning=f'{n:,} funds have no available price history.',
+                        warningFa=f'برای {n:,} صندوق تاریخچهٔ قیمت موجود نیست.')
+        with db:
+            self._save_meta(db, info)
+        self._generation += 1
+
+    def _update(self, folder, mode='update'):
         with closing(self._connect()) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS meta(value TEXT);
                 CREATE TABLE IF NOT EXISTS funds(t TEXT PRIMARY KEY, summary TEXT, fund BLOB);
                 CREATE TABLE IF NOT EXISTS history(t TEXT PRIMARY KEY, data BLOB);
+                CREATE TABLE IF NOT EXISTS work(t TEXT PRIMARY KEY, base BLOB, price_end TEXT, book_date TEXT);
             """)
-            old = db.execute('SELECT value FROM meta').fetchone()
-            if old and (json.loads(old[0])['through'] > through or
-                        len(funds) < .8 * db.execute('SELECT COUNT(*) FROM funds').fetchone()[0]):
-                raise ValueError('Stale or incomplete catalogue')
-            cached = {r[0] for r in db.execute('SELECT t FROM history')}
-            selected = [t for t in dict.fromkeys(STARTERS + sorted(cached)) if t in funds]
-            spy = []
-            def update(t):
-                if self.stop.is_set():
-                    raise InterruptedError()
-                with closing(self._connect()) as conn:
-                    record = conn.execute('SELECT data FROM history WHERE t=?', (t,)).fetchone()
-                cache = self._enrich(funds[t], unpacked(record[0]) if record else {}, spy, self.stop)
-                (folder / ('fund-' + t + '.bin')).write_bytes(packed(cache))
-                return cache.get('snapshot') is not None
-            self._status('history', 45)
-            partial = False
-            if 'SPY' in selected:
-                selected.remove('SPY')
-                partial = not update('SPY')
-                spy = unpacked((folder / 'fund-SPY.bin').read_bytes()).get('daily', [])
-            with ThreadPoolExecutor(max_workers=3) as pool:
-                tasks = [pool.submit(update, t) for t in selected]
-                for i, task in enumerate(as_completed(tasks), 1):
-                    partial |= not task.result()
-                    self._status('history', 45+round(50*i/len(tasks)), f' · {i}/{len(tasks)}')
-            self._status('saving', 96)
-            info = dict(date=dt.datetime.now(dt.timezone.utc).date().isoformat(), through=through)
-            if partial:
-                info.update(warning=MESSAGES['partial'][0], warningFa=MESSAGES['partial'][1])
-            # A cancelled refresh never replaces even part of a previous library.
-            with db:
-                db.execute('DELETE FROM meta')
-                db.execute('INSERT INTO meta VALUES(?)', (encode(info),))
-                for file in folder.glob('fund-*.bin'):
-                    db.execute('INSERT OR REPLACE INTO history VALUES(?,?)', (file.stem[5:], file.read_bytes()))
-                db.execute('DELETE FROM funds')
-                for t, row in funds.items():
-                    if self.stop.is_set():
-                        raise InterruptedError()
-                    record = db.execute('SELECT data FROM history WHERE t=?', (t,)).fetchone()
-                    if record:
-                        cache = unpacked(record[0])
-                        row = self._merge(row, cache, cache.get('peHistory', []))
-                        if row.get('peHistory') != cache.get('peHistory'):
-                            cache['peHistory'] = row['peHistory']
-                            db.execute('UPDATE history SET data=? WHERE t=?', (packed(cache), t))
-                    db.execute('INSERT INTO funds VALUES(?,?,?)', (t, encode(summary(row)), packed(row)))
-                db.execute('DELETE FROM history WHERE t NOT IN (SELECT t FROM funds)')
-                if self.stop.is_set():
-                    raise InterruptedError()
-            self._generation += 1
+            info = self._meta(db)
+            task = info.get('pending') if mode == 'resume' else None
+            if not task:
+                if mode == 'resume':
+                    raise ValueError('No interrupted download')
+                task = dict(mode=mode, phase='catalogue', done=0, total=0, failed=0, saved=0)
+                info['pending'] = task
+                with db:
+                    self._save_meta(db, info)
+            if task['phase'] == 'catalogue':
+                self._plan(db, folder, info, task)
+            self.complete = info.get('complete', False)
+            self._run_queue(db, info)
 
     def _chart(self, msg):
         result = {}
@@ -325,7 +485,8 @@ class Service:
             if not record:
                 return dict(bars=[], unavailable=True)
             fund, cache = map(unpacked, record)
-            if self.busy or (not force and cache.get('daily')):
+            if self.busy or (not force and (cache.get('daily') or self.complete
+                                            or self._meta(db).get('complete'))):
                 return describe(fund, cache, step)
             spy_record = db.execute("SELECT data FROM history WHERE t='SPY'").fetchone()
             spy = unpacked(spy_record[0]).get('daily', []) if spy_record else []
@@ -337,6 +498,6 @@ class Service:
                     db.execute('INSERT OR REPLACE INTO history VALUES(?,?)', (t, packed(updated)))
                     db.execute('UPDATE funds SET summary=?,fund=? WHERE t=?', (encode(summary(row)), packed(row), t))
             result = describe(row, updated, step)
-            if updated.get('snapshot') is None:
+            if updated.get('retry') or not updated.get('daily'):
                 result['unavailable'] = True
             return result

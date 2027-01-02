@@ -18,7 +18,7 @@ from app_updates import AppUpdates
 import self_update
 import etf
 
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 ROOT = Path(__file__).resolve().parent
 INDEX = QUrl.fromLocalFile(str(ROOT / "index.html"))
 LINKS = {

@@ -65,6 +65,7 @@
  });
  let prefs=fresh(), loaded=false, universe=[], snapshot={}, mode='stocks',selected=null,selectedData=null,selectedFund=null;
  let sortKey='aum', dir=-1,allKey='t',allDir=1, watchOnly=false, filteredRows=[], tableView='prices', status={}, loading=false, token=0;
+ let downloadMode='basic',pausing=false;
  let sequence=0, cache=new Map(), queries={etfs:'',all:''};
  const waiting=new Map();
  let lastSave='';
@@ -108,16 +109,32 @@
    else{cache.delete(req.key);req.reject(new Error('No data'))}
    return;
   }
-  if(event==='etfProgress'||event==='etfError'){
-   status=data;loading=event==='etfProgress';
-   renderSync();refreshHeader();
-   if(!loading){$('update').disabled=false;if(!$('fundDownload').open)toast(messageFor(data))}
+  if(event==='etfProgress'){
+   if(!loading){
+    loading=true;
+    $('update').disabled=true;
+    if($('fundDownload').open)renderSync();
+   }
+   status=data;
+   updateProgress();
+   return;
+  }
+  if(event==='etfError'){
+   status=data;
+   if('pending' in data)snapshot.pending=data.pending;
+   if(snapshot.pending)downloadMode=snapshot.pending.mode;
+   if(loading)$('update').disabled=false;
+   loading=pausing=false;
+   refreshHeader();
+   if($('fundDownload').open)renderSync();
+   else toast(messageFor(data));
    return;
   }
   if(event!=='etfInit')return;
   const completed=loading;
   if(completed)$('update').disabled=false;
-  loading=false;status={};snapshot=data;
+  loading=pausing=false;status={};snapshot=data;
+  if(data.pending)downloadMode=data.pending.mode;
   cache.clear();
   for(const r of waiting.values()){clearTimeout(r.timeout);r.reject(new Error('Refreshed'))}
   waiting.clear();
@@ -133,10 +150,16 @@
   }
   loaded=true;
   selectedFund=universe.find(r=>r.t===prefs.ticker);
-  if($('fundDownload').open)$('fundDownload').close();
+  if($('fundDownload').open){
+   if(data.pending||data.warning)renderSync();
+   else $('fundDownload').close();
+  }
   if($('fundDetails').open)$('fundDetails').close();
   switchMode(mode,mode==='all'&&selected&&!selected.isFund?stockFor(selected.t):selectedFund);
-  if(completed)toast(fmt(universe.length,0)+' '+L('ETFs saved','صندوق ذخیره شد')+(data.warning?' · '+messageFor(data,'warning'):''),7500);
+  if(completed){
+   const result=data.pending?L('ETF download paused','دریافت صندوق‌ها متوقف شد'):L('ETF library updated','داده‌های صندوق‌ها به‌روز شد');
+   toast(result+(universe.length?' · '+coverage():'')+(data.warning?' · '+messageFor(data,'warning'):''),7500);
+  }
  }
  document.querySelector('.market').insertAdjacentHTML('afterend','<div id="marketMode" role="group"></div>');
  main.insertAdjacentHTML('beforeend',`
@@ -208,13 +231,18 @@
   return true;
  }
  $('marketMode').onclick=e=>{if(e.target.dataset.mode)switchMode(e.target.dataset.mode)};
- function syncLabel(){return loading?L('Downloading…','در حال دریافت…'):universe.length?L('Update ETFs','به‌روزرسانی صندوق‌ها'):L('Download ETFs','دریافت صندوق‌ها')}
+ function syncLabel(){
+  if(pausing)return L('Pausing…','در حال مکث…');
+  if(loading)return L('Downloading','در حال دریافت')+(status.percent>=0?' '+Math.round(status.percent)+'%':'…');
+  if(snapshot.pending)return L('Resume ETFs','ادامهٔ دریافت');
+  return universe.length?L('Update ETFs','به‌روزرسانی صندوق‌ها'):L('Download ETFs','دریافت صندوق‌ها');
+ }
  $('update').insertAdjacentHTML('afterend','<button id="fLibraryUpdate" hidden></button>');
  $('fLibraryUpdate').onclick=showSync;
  function syncAvailability(){
   const stockBusy=!loading&&$('update').disabled;
   for(const id of ['fFetch','fSetup','fRefresh','fLibraryUpdate']){
-   if($(id))$(id).disabled=stockBusy;
+   if($(id))$(id).disabled=stockBusy||(id==='fFetch'&&pausing);
   }
   if($('fReload'))$('fReload').disabled=loading||!selectedData;
  }
@@ -230,14 +258,16 @@
   if(funds){
    $('fAbout').textContent='ETFIQ'+(snapshot.through?' · '+date(snapshot.through):'')+' ↗';
    $('fAbout').onclick=()=>send('link',{kind:'etfiq'});
-   $('fRefresh').textContent=loading?syncLabel():L('Data & sources','داده‌ها و منابع');
+   $('fRefresh').textContent=loading||snapshot.pending?syncLabel():L('Data & sources','داده‌ها و منابع');
    if(!universe.length)emptyPanel();
   }
   syncAvailability();
  }
  function showSync(){
+  if(!loading)downloadMode=snapshot.pending?.mode||(universe.length?'update':'basic');
   renderSync();
   if(!$('fundDownload').open)$('fundDownload').showModal();
+  $('fundDownload').scrollTop=0;
  }
  function sourceLinks(r={}){
   const stamp=r.asof||snapshot.through||snapshot.date;
@@ -250,21 +280,91 @@
   const link=e.target.closest('[data-fsource]');
   if(link)send('link',{kind:link.dataset.fsource,t:link.dataset.t||''});
  });
+ const planName=key=>({
+  basic:L('Basic','پایه'),complete:L('Complete','کامل'),update:L('Update','به‌روزرسانی')
+ })[key];
+ const tally=(done,total)=>fmt(done,0)+' '+tr('of')+' '+fmt(total,0);
+ function coverage(){
+  return L('Offline histories','تاریخچه‌های آفلاین')+' · '+tally(universe.filter(r=>r.historyThrough).length,universe.length);
+ }
+ function progressCounts(task){
+  const items=[];
+  if(task.total>0)items.push([L('Checked','بررسی‌شده'),tally(task.done||0,task.total)]);
+  if(task.saved!=null)items.push([L('Saved histories','تاریخچه‌های ذخیره‌شده'),fmt(task.saved,0)]);
+  if(task.failed>0)items.push([L('Missing histories','تاریخچه‌های ناموجود'),fmt(task.failed,0)]);
+  return items.map(([k,v])=>'<span>'+k+' <b>'+esc(v)+'</b></span>').join('');
+ }
+ function downloadOptions(){
+  const pending=snapshot.pending;
+  const plans=[
+   ['basic',L('Directory and 21 popular fund histories. Other funds download as you open them.',
+    'فهرست صندوق‌ها و تاریخچهٔ ۲۱ صندوق پرطرفدار. تاریخچهٔ سایر صندوق‌ها هنگام باز کردن آن‌ها دریافت می‌شود.')],
+   ['complete',L('Save all available histories and holdings for offline screening. Reserve several hundred MB. You can pause and resume.',
+    'همهٔ تاریخچه‌ها و دارایی‌های موجود را برای غربالگری آفلاین ذخیره کنید. چندصد مگابایت فضا نیاز است. امکان مکث و ادامه وجود دارد.')],
+   ['update',!universe.length?L('Available after your first download.','پس از نخستین دریافت فعال می‌شود.'):snapshot.complete?
+    L('Refresh the entire library, including newly listed funds.','کل کتابخانه را همراه با صندوق‌های تازه‌وارد به‌روز کنید.'):
+    L('Refresh the directory, starter funds and histories you’ve saved.','فهرست صندوق‌ها، صندوق‌های اولیه و تاریخچه‌های ذخیره‌شده را به‌روز کنید.')]
+  ];
+  return (universe.length?'<div class="fLibrarySummary"><b>'+coverage()+'</b>'+
+    '<span>'+planName(snapshot.complete?'complete':'basic')+(snapshot.date?' · '+esc(date(snapshot.date)):'')+'</span></div>':'')+
+   (pending?'<div class="fPending"><b>'+L('Ready to resume','آمادهٔ ادامه')+' · '+planName(pending.mode)+'</b>'+
+    '<div class="fCounts">'+progressCounts(pending)+'</div></div>':'')+
+   '<div class="fPlans" role="radiogroup" aria-label="'+L('Download options','گزینه‌های دریافت')+'">'+
+   plans.map(([key,description])=>'<label><input type="radio" name="fPlan" value="'+key+'"'+(key===downloadMode?' checked':'')+
+    (key==='update'&&!universe.length&&pending?.mode!==key?' disabled':'')+'><span><b>'+planName(key)+'</b>'+description+'</span></label>').join('')+
+   '</div><div class="fNote">'+L('Existing histories are kept. Coverage and reporting dates vary by fund.',
+    'تاریخچه‌های ذخیره‌شده حفظ می‌شوند. پوشش و تاریخ گزارش‌ها برای هر صندوق متفاوت است.')+'</div>';
+ }
+ function updateProgress(){
+  const text=syncLabel();
+  $('fLibraryUpdate').textContent=text;
+  if($('fSetup'))$('fSetup').textContent=text;
+  if($('fRefresh'))$('fRefresh').textContent=text;
+  if(!$('fTransfer'))return;
+  const meter=$('fMeter');
+  if(status.percent>=0)meter.value=status.percent;
+  else meter.removeAttribute('value');
+  $('fStage').textContent=planName(status.mode)||planName(downloadMode);
+  $('fPercent').textContent=status.percent>=0?Math.round(status.percent)+'%':'';
+  $('fTransferText').textContent=pausing?L('Saving progress before pausing…','در حال ذخیرهٔ پیشرفت پیش از مکث…'):
+    messageFor(status)||L('Preparing download…','در حال آماده‌سازی دریافت…');
+  $('fProgressCounts').innerHTML=progressCounts(status);
+ }
  function renderSync(){
   const message=messageFor(status)||messageFor(snapshot,'warning');
-  $('fundDownload').innerHTML=titleBar(L('ETF data','داده‌های صندوق‌ها'))+
-   '<p>'+L('This optional download is kept separately from stock prices and accounts. Saved funds are available offline.','داده‌های صندوق‌ها به‌صورت اختیاری و جدا از قیمت و صورت‌های مالی سهام ذخیره می‌شوند. پس از دریافت، بدون اینترنت هم در دسترس‌اند.')+'</p>'+
-   '<p>'+L('The download includes the ETF directory and histories for a selection of major funds. Opening or comparing another fund requests its history and holdings online, then saves them on this device.','فهرست صندوق‌ها و تاریخچهٔ چند صندوق بزرگ دریافت می‌شود. هنگام باز کردن یا مقایسهٔ صندوق‌های دیگر، تاریخچه و دارایی‌های آن‌ها از اینترنت دریافت و روی همین دستگاه ذخیره می‌شوند.')+'</p>'+
-   '<div class="fSource">'+sourceLinks()+' · <button class="fLink" data-fsource="etflicense">'+L('Terms','شرایط استفاده')+' ↗</button></div>'+
-   (snapshot.date?'<p>'+L('Last download','آخرین دریافت')+' · '+esc(date(snapshot.date))+' · '+fmt(universe.length,0)+' '+L('funds','صندوق')+'</p>':'')+
-   '<p class="fNote">'+L('Coverage and reporting dates vary. A dash means the figure is unavailable. Issuer data remains subject to its owner’s terms.','پوشش و تاریخ اطلاعات بین صندوق‌ها یکسان نیست. خط تیره یعنی داده‌ای موجود نیست. شرایط استفادهٔ هر ناشر در مورد داده‌های او اعمال می‌شود.')+'</p>'+
-   (message?'<p role="status">'+esc(message)+'</p>':'')+
-   (loading?'<progress max="100" '+(status.percent>=0?'value="'+Number(status.percent)+'"':'')+'></progress>':'')+
-   '<div class="actions"><button data-fclose>'+L(loading?'Continue browsing':'Close',loading?'ادامهٔ مرور':'بستن')+'</button><div class="spacer"></div><button class="primary" id="fFetch">'+(loading?tr('Cancel'):syncLabel())+'</button></div>';
-  $('fFetch').onclick=()=>{
-   if(loading){send('etfCancel');$('fFetch').disabled=true;return}
+  const dialog=$('fundDownload');
+  dialog.innerHTML=titleBar(L('ETF data','داده‌های صندوق‌ها'))+
+   (loading?'<section id="fTransfer"><div class="fFlex"><b id="fStage"></b><div class="spacer"></div><b id="fPercent" dir="ltr"></b></div>'+
+    '<progress id="fMeter" max="100" aria-labelledby="fTransferText"></progress><div id="fTransferText" role="status"></div>'+
+    '<div id="fProgressCounts" class="fCounts"></div></section>'+
+    '<div class="fNote">'+L('Keep browsing as funds download. Pause before closing StockLens and resume from ETFs.',
+     'هنگام دریافت می‌توانید به مرور ادامه دهید. پیش از بستن برنامه، مکث کنید. بعداً از بخش صندوق‌ها دریافت را ادامه دهید.')+'</div>':
+    downloadOptions()+(message?'<div class="fWarning" role="status">'+esc(message)+'</div>':''))+
+   '<div class="fSource">'+sourceLinks()+'<div>'+
+   L('Issuer and vendor data remain subject to their owners’ terms.','داده‌های ناشران و تأمین‌کنندگان تابع شرایط استفادهٔ مالکان آن‌هاست.')+
+   ' <button class="fLink" data-fsource="etflicense">'+L('Terms','شرایط استفاده')+' ↗</button></div></div>'+
+   '<div class="actions"><button data-fclose>'+L(loading?'Continue browsing':'Close',loading?'ادامهٔ مرور':'بستن')+
+    '</button><div class="spacer"></div><button class="primary" id="fFetch"></button></div>';
+  const button=$('fFetch');
+  const resume=()=>downloadMode===snapshot.pending?.mode;
+  const updateAction=()=>{
+   button.textContent=loading?(pausing?syncLabel():L('Pause','مکث')):resume()?L('Resume','ادامه'):
+    downloadMode==='update'?L('Update ETFs','به‌روزرسانی صندوق‌ها'):L('Start download','شروع دریافت');
+  };
+  if(loading)updateProgress();
+  for(const option of dialog.querySelectorAll('[name=fPlan]')){
+   option.onchange=()=>{downloadMode=option.value;updateAction()};
+  }
+  updateAction();
+  button.onclick=()=>{
+   if(loading){
+    if(pausing)return;
+    pausing=true;button.disabled=true;updateAction();updateProgress();send('etfCancel');return;
+   }
    if($('update').disabled)return;
-   status={};loading=true;$('update').disabled=true;renderSync();refreshHeader();send('etfRefresh');
+   const action=resume()?'resume':downloadMode;
+   status={};loading=true;$('update').disabled=true;renderSync();refreshHeader();
+   send('etfRefresh',{mode:action});
   };
   syncAvailability();
  }
@@ -325,7 +425,7 @@
   modal.innerHTML=titleBar(L('Screen ETFs','غربالگری صندوق‌ها'))+'<form id="fForm"><div class="fFields">'+fields+
    '<label><input type="checkbox" name="noLeverage"> '+L('Exclude leveraged & inverse','حذف صندوق‌های اهرمی و معکوس')+'</label>'+
    '<label><input type="checkbox" name="savedOnly"> '+L('Saved histories only','فقط با تاریخچهٔ ذخیره‌شده')+' · '+fmt(saved,0)+' '+tr('of')+' '+fmt(universe.length,0)+'</label></div>'+
-   '<p class="fNote">'+L('Enter declines as positive percentages. Filters include both endpoints and skip missing values. Some metrics, including drawdowns, AI exposure and portfolio P/E, may only be available for funds opened on this device.','درصد افت را مثبت وارد کنید. دو سر بازه لحاظ می‌شوند و داده‌های ناموجود از نتیجه کنار گذاشته می‌شوند. برخی ارقام مثل افت از اوج، سهم هوش مصنوعی و P/E سبد ممکن است فقط برای صندوق‌هایی که در این دستگاه باز کرده‌اید موجود باشند.')+'</p>'+
+   '<p class="fNote">'+L('Enter declines as positive percentages. Filters include both endpoints and skip missing values. Some metrics, including drawdowns, AI exposure and portfolio P/E, require saved histories or holdings.','درصد افت را مثبت وارد کنید. دو سر بازه لحاظ می‌شوند و داده‌های ناموجود از نتیجه کنار گذاشته می‌شوند. برخی شاخص‌ها مانند افت از اوج، سهم هوش مصنوعی و نسبت قیمت به سود سبد به تاریخچه یا دارایی‌های ذخیره‌شده نیاز دارند.')+'</p>'+
    Object.entries(groups).map(([g,keys])=>'<section class="fGroup"><h4>'+groupTitle(g)+'</h4><div class="fRanges">'+(g==='overview'?['price','change',...keys]:keys).filter(k=>metrics[k]).map(numberField).join('')+'</div></section>').join('')+
    '<div class="actions"><button type="button" id="fResetForm">'+tr('Reset')+'</button><div class="spacer"></div><span id="fPreview" role="status"></span><button class="primary" type="submit">'+tr('Show results')+'</button></div></form>';
   const form=$('fForm'), input=k=>form.elements.namedItem(k);
@@ -509,8 +609,9 @@
   $('fReload').disabled=waiting||loading;
   $('fundCharts').classList.toggle('fLoading',waiting);
   $('fAlert').hidden=!waiting&&!unavailable;
-  $('fAlert').textContent=waiting?L('Fetching fund history…','در حال دریافت تاریخچهٔ صندوق…'):
+  $('fAlert').textContent=waiting?L('Loading fund history…','در حال بارگذاری تاریخچهٔ صندوق…'):
    selectedData?.bars?.length?L('Showing saved history. Refresh the fund when you are online.','تاریخچهٔ ذخیره‌شده نمایش داده شده است. هنگام اتصال به اینترنت صندوق را به‌روز کنید.'):
+   snapshot.complete?L('No saved price history. Choose Refresh fund while online to try again.','تاریخچهٔ قیمت ذخیره نشده است. برای تلاش دوباره به اینترنت وصل شوید و «به‌روزرسانی صندوق» را انتخاب کنید.'):
    L('History unavailable. Check your connection and try Refresh fund.','تاریخچه موجود نیست. اتصال اینترنت را بررسی کرده و «به‌روزرسانی صندوق» را بزنید.');
  }
  $('fundIdentity').insertAdjacentHTML('afterend','<div id="fAlert" role="status" hidden></div>');

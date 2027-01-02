@@ -112,8 +112,35 @@ html[dir=rtl] .fRow.on,html[dir=rtl] .fRow.on:hover:not(:disabled){box-shadow:in
  #fNav,#fData{padding-block:6px}
 }
 #fundFilter,#fundDetails{width:min(880px,94vw);padding:0;overflow:auto}
-#fundDownload{width:min(530px,94vw)}
-#fundDownload progress{width:100%;height:11px;accent-color:var(--accent)}
+#fundDownload{width:min(605px,94vw);line-height:1.5}
+#fundDownload .fModal{margin-bottom:12px}
+#fundDownload .fSource{margin-top:12px;padding:9px 13px}
+#fundDownload .fNote{color:var(--soft)}
+#fundDownload .actions{position:sticky;bottom:0;background:var(--surface)}
+#fundDownload .fWarning{margin-top:7px}
+.fLibrarySummary,.fCounts{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px 14px;font-size:13px;color:var(--muted)}
+.fLibrarySummary b{color:var(--accent);font-weight:600}
+.fPlans{display:grid;gap:7px;margin:12px 0}
+.fPlans label{display:flex;align-items:flex-start;gap:11px;padding:10px 13px;border:1px solid var(--border,var(--line));border-radius:9px;cursor:pointer;color:var(--soft);font-size:13px}
+.fPlans label:hover,.fPlans label:focus-within{border-color:var(--accent)}
+.fPlans label:has(:checked){background:var(--tint);border-color:var(--accent)}
+.fPlans label:has(:disabled){opacity:.6;cursor:default;border-color:var(--line)}
+.fPlans label b{display:block;color:var(--ink);font-size:14px}
+.fPlans label:has(:checked) b{color:var(--accent)}
+.fPlans input{flex-shrink:0;width:16px;height:16px;margin:3px 0 0;accent-color:var(--accent);cursor:inherit}
+.fPending,#fTransfer{border-radius:9px;border:1px solid var(--line);background:var(--sunken,var(--light));padding:10px 13px;margin:10px 0}
+.fPending>b,#fPercent{color:var(--accent)}
+.fCounts{justify-content:flex-start;font-size:12px;gap:4px 16px}
+.fCounts b{white-space:nowrap;font-weight:600}
+.fCounts:not(:empty){margin-top:6px}
+#fTransfer{padding:15px 17px}
+#fTransferText{color:var(--soft);font-size:13px}
+#fMeter{display:block;width:100%;height:11px;accent-color:var(--accent);margin:9px 0}
+@media(max-height:710px){
+ #fundDownload{padding:14px 18px}
+ .fPlans label{padding-block:7px}
+ .fPlans{margin-block:8px}
+}
 .fModal{gap:12px;position:sticky;top:0;z-index:2;background:var(--surface)}
 #fundFilter .fModal,#fundDetails .fModal{padding:14px 22px;border-bottom:1px solid var(--line)}
 .fClose{color:var(--muted);font-size:23px;line-height:1.1;padding:3px 9px}

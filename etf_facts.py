@@ -12,6 +12,8 @@ import re
 
 import requests
 
+import etf_net
+
 
 _BASE = 'https://etfiq.com/'
 _SYMBOL = re.compile(r'[A-Z][A-Z0-9-]{0,9}')
@@ -50,19 +52,23 @@ def _check(stop):
 
 def _json(path, stop):
     _check(stop)
-    with requests.get(_BASE + path + '.json', timeout=(10, 40), stream=True,
-                      headers={'User-Agent': 'StockLens desktop (opt-in ETF data)'},
-                      allow_redirects=False) as reply:
-        if reply.status_code == 404 and path.startswith(('data/books/', 'funds/')):
-            return {}
-        reply.raise_for_status()
-        data = bytearray()
-        for chunk in reply.iter_content(128 * 1024):
-            _check(stop)
-            if len(data) + len(chunk) > 32 * 1024 * 1024:
-                raise ValueError('Oversized ETFIQ download')
-            data.extend(chunk)
-    return json.loads(data)
+    data = etf_net.fetch(_BASE + path + '.json', stop, 32 * 1024 * 1024,
+                         optional=path.startswith(('data/books/', 'funds/')))
+    return json.loads(data) if data is not None else {}
+
+
+def availability(stop, through):
+    """Skip unlisted histories and empty portfolios only for a current index."""
+    result = {}
+    for kind, field in (('series', 'files'), ('books', 'books')):
+        try:
+            obj = _json('data/' + kind + '/index', stop)
+            entries = obj.get(field)
+            if (obj.get('asOf') or '') >= through and isinstance(entries, dict) and entries:
+                result[kind] = entries
+        except (requests.RequestException, ValueError, AttributeError):
+            pass  # The per-fund endpoints work independently of the optional index.
+    return result
 
 
 def _number(value):
@@ -316,16 +322,23 @@ def _portfolio(ticker, book, stock_rows, fund):
     return out
 
 
-def detail(ticker, notice, stop, stock_rows=(), fund=None):
+def detail(ticker, notice, stop, stock_rows=(), fund=None, *, book_date=None, previous=None):
     """One selected fund only. Dated issuer valuation takes priority over an estimate."""
     if not isinstance(ticker, str) or not _SYMBOL.fullmatch(ticker):
         raise ValueError('Invalid ETF ticker')
     fund = fund or {}
     notice('holdings', 0)
-    book = _json('data/books/' + ticker.lower(), stop)
-    out = _portfolio(ticker, book, stock_rows, fund)
+    if book_date and previous and previous.get('holdingsDate') == book_date:
+        # Keep the issuer's saved weights, but value them using the latest local stocks.
+        out = {k: previous[k] for k in ('holdings', 'holdingsDate', 'holdingsCount',
+                                        'countries', 'countriesDate', 'bookKind') if k in previous}
+        if out.get('bookKind') == 'equity' and not (fund.get('leveraged') or fund.get('inverse')):
+            _exposures(out, out['holdings'], _stock_index(stock_rows), book_date)
+    else:
+        book = _json('data/books/' + ticker.lower(), stop) if book_date != '' else {}
+        out = _portfolio(ticker, book, stock_rows, fund)
     notice('metrics', 60)
-    if (book.get('kind') == 'equity' or fund.get('category') in ('Equity', 'Real estate')) and not (
+    if (out.get('bookKind') == 'equity' or fund.get('category') in ('Equity', 'Real estate')) and not (
             fund.get('leveraged') or fund.get('inverse')):
         try:
             facts = _json('funds/' + ticker.lower(), stop)

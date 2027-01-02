@@ -9,26 +9,14 @@ import math
 from statistics import mean, median, stdev
 
 import requests
+import etf_net
 
 KAGGLE = 'https://www.kaggle.com/api/v1/datasets/download/benjaminpo/finance-dataset'
 SERIES = 'https://etfiq.com/data/series/'
 
 
 def download(url, stop):
-    # Endpoints are fixed. Scope redirects to HTTPS and bound the decoded size.
-    with requests.get(url, timeout=(5, 15), stream=True,
-                      headers={'User-Agent': 'StockLens/0.3.1 (+https://github.com/Minnerman/StockLens)'}) as response:
-        response.raise_for_status()
-        if not response.url.startswith('https://'):
-            raise ValueError('Insecure download')
-        data = bytearray()
-        for chunk in response.iter_content(65536):
-            if stop.is_set():
-                raise InterruptedError()
-            data.extend(chunk)
-            if len(data) > 5000000:
-                raise ValueError('Unexpected file size')
-    return data
+    return etf_net.fetch(url, stop, 5000000, optional=True)
 
 
 def shift(day, months):
@@ -75,7 +63,8 @@ def read_series(data, ticker):
         for bar in bars:
             bar[8] = bar[9] = None
         dist = []
-    return dict(daily=bars, dist=dist, distEstimated=True, distIncomplete=incomplete)
+    return dict(daily=bars, dist=dist, distEstimated=True, distIncomplete=incomplete,
+                priceOnly=False, ohlcSource='')
 
 
 def candles(bars, quotes):
@@ -102,17 +91,92 @@ def candles(bars, quotes):
     return True
 
 
-def history(ticker, exchange, local, stop):
-    result = read_series(json.loads(download(SERIES + ticker.lower() + '.json', stop)), ticker)
+def _nasdaq(ticker, stop):
+    data = download(f'{KAGGLE}/stocks_us%2F1d%2F{ticker}.csv', stop)
+    if data is None:
+        return []
+    reader = csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
+    columns = ('Datetime', 'Open', 'High', 'Low', 'Close', 'Volume')
+    if not set(columns).issubset(reader.fieldnames or []):
+        raise ValueError('Unexpected ETF price file')
+    # Close is on the split-adjusted share basis. Never use Adj Close as a price.
+    return [tuple(row[k] for k in columns) for row in reader]
+
+
+def _price_only(quotes, fund, source):
+    """Match the current listing and keep unknown returns and cash flows blank."""
+    if not quotes:
+        return None
+    asof = fund.get('asof') or fund.get('date')
+    if not asof:
+        return None
+    inception = fund.get('inception')
+    anchor = fund.get('date') if fund.get('price') else None
+    latest = dt.date.fromisoformat(asof)
+    if source == 'StockLens' and (not anchor or (latest-dt.date.fromisoformat(anchor)).days > 7):
+        return None
+    bars = []
+    previous = None
+    peak = 0
+    matched = False
+    for row in quotes:
+        day = str(row[0])[:10]
+        if day > asof or (inception and day < inception):
+            continue
+        stamp = dt.date.fromisoformat(day)
+        if stamp.isoformat() != day or stamp.weekday() >= 5 or (bars and day <= bars[-1][0]):
+            raise ValueError('Invalid ETF quote date')
+        if bars and (stamp - previous).days > 31:
+            # Do not join a defunct listing to a different fund using the same symbol.
+            return None
+        previous = stamp
+        close = float(row[4])
+        if not 0 < close < 1e20:
+            raise ValueError('Invalid ETF close')
+        if day == anchor:
+            if not math.isclose(close, fund['price'], rel_tol=.001, abs_tol=.0051):
+                return None
+            matched = True
+        peak = max(peak, close)
+        bars.append([day, None, None, None, close, None, day, None, None, None,
+                     round(100 * (1-close/peak), 5)])
+    if not bars or (latest - previous).days > 7:
+        return None
+    if (anchor or source == 'StockLens') and not matched:
+        return None
+    if not inception and not matched:
+        # Some new listings have only their first dated fee disclosure. Accept
+        # a short, fresh Nasdaq series starting near that disclosure, never an
+        # unmatched long history that may belong to an earlier instrument.
+        fee = fund.get('expenseDate')
+        first = dt.date.fromisoformat(bars[0][0])
+        if not fee or (previous-first).days > 60 or abs((first-dt.date.fromisoformat(fee)).days) > 14:
+            return None
+    candles(bars, quotes)
+    return dict(daily=bars, ohlcSource=source, priceOnly=True, dist=[],
+                distIncomplete=True, distEstimated=False)
+
+
+def history(ticker, exchange, local, stop, *, available=True, fund=None):
+    data = download(SERIES + ticker.lower() + '.json', stop) if available else None
+    if data is None:
+        fund = fund or {}
+        if fund.get('t', ticker) != ticker:
+            raise ValueError('Unexpected fund')
+        try:
+            fallback = _price_only(local, fund, 'StockLens')
+        except (TypeError, ValueError):
+            fallback = None  # Bad local rows should not prevent an independent lookup.
+        if fallback or exchange != 'Nasdaq':
+            return fallback
+        return _price_only(_nasdaq(ticker, stop), fund, 'Kaggle')
+    result = read_series(json.loads(data), ticker)
     bars = result['daily']
     if candles(bars, local):
         result['ohlcSource'] = 'StockLens'
     elif exchange == 'Nasdaq':
         try:
-            data = download(f'{KAGGLE}/stocks_us%2F1d%2F{ticker}.csv', stop)
-            quotes = csv.DictReader(io.StringIO(data.decode('utf-8-sig')))
-            if candles(bars, ((q['Datetime'], q['Open'], q['High'], q['Low'], q['Close'], q['Volume'])
-                              for q in quotes)):
+            if candles(bars, _nasdaq(ticker, stop)):
                 result['ohlcSource'] = 'Kaggle'
         except (ValueError, KeyError, csv.Error, requests.RequestException):
             pass  # Daily close and total return remain usable.
@@ -156,7 +220,7 @@ def measures(bars, spy):
     day, close = final[0], final[4]
     days = [b[0] for b in bars]
     result = dict(price=close, date=day, draw=final[10], maxDraw=max(b[10] for b in bars))
-    if len(bars) > 1:
+    if len(bars) > 1 and (dt.date.fromisoformat(day)-dt.date.fromisoformat(days[-2])).days <= 7:
         result['change'] = round(100 * (close/bars[-2][4]-1), 5)
     if final[5] is not None:
         result['volume'] = final[5]
@@ -167,6 +231,8 @@ def measures(bars, spy):
         if days[0] <= cutoff:
             high = max(b[4] for b in bars if b[0] >= cutoff)
             result[f'draw{months}'] = round(100*(1-close/high), 4)
+    if final[7] is None:
+        return result
     for years in (1, 3, 5, 10, 20):
         cutoff = shift(day, -years * 12)
         i = bisect_right(days, cutoff)-1
@@ -182,11 +248,11 @@ def measures(bars, spy):
     def returns(seq):
         return [b[7]/a[7]-1 for a, b in zip(seq, seq[1:])]
     months = monthly(bars)
-    if all(months):
+    if all(m and m[7] for m in months):
         fund = returns(months)
         result['volatility'] = round(stdev(fund)*math.sqrt(12)*100, 4)
         market = monthly(spy)
-        if all(market) and all(a[0] == b[0] for a, b in zip(months, market)):
+        if all(m and m[7] for m in market) and all(a[0] == b[0] for a, b in zip(months, market)):
             benchmark = returns(market)
             avg = mean(benchmark)
             variance = sum((v-avg)**2 for v in benchmark)
