@@ -4,11 +4,14 @@
 
 **[Free desktop downloads](#install)** &nbsp; · &nbsp; [All releases](https://github.com/Minnerman/StockLens/releases) &nbsp; · &nbsp; [Getting started](#get-started)
 
-StockLens is a free, open-source desktop stock screener for fundamental analysis of US-listed companies on Windows, macOS and Linux. Compare historical P/E with its ten-year average and median, track earnings per share (EPS) and free cash flow yield, and explore up to 20 years of monthly, weekly or daily candlestick charts where data is available. Download available histories for US-listed ETFs in one go, explore holdings and compare up to five funds offline. Save a watchlist and browse your library offline. No subscription or StockLens account is required.
+StockLens is a free, open-source screener for US-listed stocks and ETFs on Windows, macOS and Linux. Use it in English or Persian. Download the data once and explore your library offline, with no subscription or StockLens account.
+
+- **Stocks** — Compare a company's P/E with its ten-year average and median. Track earnings per share (EPS) and free cash flow yield, and explore up to 20 years of daily, weekly or monthly candlestick charts where available.
+- **ETFs** — Filter funds by fees, returns and risk, explore their holdings and compare up to five funds side by side. The optional bulk download saves available ETF histories for offline use.
 
 <div dir="rtl" lang="fa">
 
-استاک‌لنز یک نرم‌افزار رایگان و متن‌باز برای غربالگری سهام بازار آمریکا و تحلیل بنیادی شرکت‌هاست. با رابط فارسی می‌توانید نمودار قیمت، سود هر سهم، نسبت قیمت به سود و صورت‌های مالی را بررسی کنید و پس از دریافت داده‌ها، بدون اینترنت سهام و صندوق‌های قابل معامله را بررسی کنید.
+استاک‌لنز نرم‌افزاری رایگان و متن‌باز برای غربالگری سهام و صندوق‌های قابل معامله (ETF) در بورس‌های آمریکاست. پس از دانلود داده‌ها می‌توانید بدون اینترنت شرکت‌ها را از نظر بنیادی تحلیل کنید و کارمزد، بازده و ترکیب دارایی‌های حداکثر پنج صندوق را با هم مقایسه کنید.
 
 </div>
 
