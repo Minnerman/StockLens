@@ -18,23 +18,21 @@ StockLens is a free, open-source desktop stock screener for fundamental analysis
 
 ## Install
 
-**The ETF workspace is in the 0.3.0 source. The 0.2.2 installers below contain the stock screener.**
-
-Choose your free **StockLens 0.2.2** installer below. Python and the desktop runtime are included. You can also [browse release files](https://github.com/Minnerman/StockLens/releases/latest).
+Choose your free **StockLens 0.3.0** installer below. Python and the desktop runtime are included. You can also [browse release files](https://github.com/Minnerman/StockLens/releases/latest).
 
 | Computer | Download | Install |
 | --- | --- | --- |
-| Windows 11, x64 | [Windows setup (.exe)](https://github.com/Minnerman/StockLens/releases/download/v0.2.2/StockLens-0.2.2-windows-x64.exe) | Run Setup and open StockLens from Start. The desktop shortcut is optional. |
-| Mac, Apple silicon | [Mac Apple silicon (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.2.2/StockLens-0.2.2-macos-arm64.dmg) | Open the disk image and drag StockLens into Applications. |
-| Mac, Intel | [Mac Intel (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.2.2/StockLens-0.2.2-macos-x64.dmg) | Use the Intel disk image and drag StockLens into Applications. |
-| Linux Mint 22 or Ubuntu 24.04, x64 | [Mint / Ubuntu (.deb)](https://github.com/Minnerman/StockLens/releases/download/v0.2.2/StockLens-0.2.2-linux-x64.deb) | Open the package with the software installer, select Install and launch StockLens from the menu. |
-| Other compatible Linux desktops, x64 | [Linux archive (.tar.gz)](https://github.com/Minnerman/StockLens/releases/download/v0.2.2/StockLens-0.2.2-linux-x64.tar.gz) | Extract the entire folder and run the StockLens executable. Requires a compatible desktop and system libraries, including glibc 2.39 or newer. |
+| Windows 11, x64 | [Windows setup (.exe)](https://github.com/Minnerman/StockLens/releases/download/v0.3.0/StockLens-0.3.0-windows-x64.exe) | Run Setup and open StockLens from Start. The desktop shortcut is optional. |
+| Mac, Apple silicon | [Mac Apple silicon (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.3.0/StockLens-0.3.0-macos-arm64.dmg) | Open the disk image and drag StockLens into Applications. |
+| Mac, Intel | [Mac Intel (.dmg)](https://github.com/Minnerman/StockLens/releases/download/v0.3.0/StockLens-0.3.0-macos-x64.dmg) | Use the Intel disk image and drag StockLens into Applications. |
+| Linux Mint 22 or Ubuntu 24.04, x64 | [Mint / Ubuntu (.deb)](https://github.com/Minnerman/StockLens/releases/download/v0.3.0/StockLens-0.3.0-linux-x64.deb) | Open the package with the software installer, select Install and launch StockLens from the menu. |
+| Other compatible Linux desktops, x64 | [Linux archive (.tar.gz)](https://github.com/Minnerman/StockLens/releases/download/v0.3.0/StockLens-0.3.0-linux-x64.tar.gz) | Extract the entire folder and run the StockLens executable. Requires a compatible desktop and system libraries, including glibc 2.39 or newer. |
 
-These are preview builds. Windows and macOS packages do not have verified publisher signatures or Apple notarisation. Your system may warn or block installation. Use a trusted release and compare its file digest to [SHA256SUMS.txt](https://github.com/Minnerman/StockLens/releases/download/v0.2.2/SHA256SUMS.txt). Follow your operating system's security guidance. The source build is also available below.
+These are preview builds. Windows and macOS packages do not have verified publisher signatures or Apple notarisation. Your system may warn or block installation. Use a trusted release and compare its file digest to [SHA256SUMS.txt](https://github.com/Minnerman/StockLens/releases/download/v0.3.0/SHA256SUMS.txt). Follow your operating system's security guidance. The source build is also available below.
 
 ## Updating StockLens
 
-If you are using **0.1.3 or earlier**, close StockLens and install 0.2.2 once from the links above. Keep your existing application data folder to reuse your library, settings and watchlist.
+If you are using **0.1.3 or earlier**, close StockLens and install 0.3.0 once from the links above. Keep your existing application data folder to reuse your library, settings and watchlist.
 
 - Starting with **0.2.2**, select **Update** in a new-version notification or under **Check for Updates**. StockLens downloads the matching installer, verifies its signed checksum and starts installation. Save your work first. The app restarts after installation. Your operating system may ask for approval. If it cannot finish automatically, **Show installer** opens the folder containing the verified file.
 - Automatic checks run daily while StockLens is open. To disable them, clear **Automatically check for new versions**. Click × on a notification to dismiss that release. Nothing is installed until you choose **Update**.
